@@ -350,11 +350,23 @@ function draw() {
         item.interact?.kind === "resource" && item.spriteKey === "crystal"
           ? Math.round(Math.sin(worldTime * 0.07 + item.x) * 2)
           : 0;
-      ctx.drawImage(
-        sprite.canvas,
-        Math.round(item.x - sprite.anchorX - camX),
-        Math.round(item.y - sprite.anchorY - camY + bobY)
-      );
+      const drawX = Math.round(item.x - sprite.anchorX - camX);
+      const drawY = Math.round(item.y - sprite.anchorY - camY + bobY);
+      ctx.drawImage(sprite.canvas, drawX, drawY);
+
+      // Tên NPC phía trên đầu (npcLabel hoặc npcId → tên mặc định)
+      if (item.interact?.kind === "npc" && item.npcLabel) {
+        const label = item.npcLabel;
+        ctx.font = "600 9px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        const textW = ctx.measureText(label).width;
+        const bx = Math.round(item.x - camX);
+        const by = Math.round(item.y - sprite.anchorY - camY + bobY) - 5;
+        ctx.fillStyle = "rgba(10, 22, 18, 0.72)";
+        ctx.fillRect(bx - Math.round(textW * 0.5) - 4, by - 10, Math.round(textW) + 8, 13);
+        ctx.fillStyle = "#a8f0bd";
+        ctx.fillText(label, bx, by);
+      }
     }
   }
 

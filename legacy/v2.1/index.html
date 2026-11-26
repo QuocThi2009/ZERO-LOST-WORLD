@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ZERO: LOST WORLD V2.1</title>
+  <link rel="stylesheet" href="./styles/main.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <h1>ZERO: LOST WORLD</h1>
+        <span class="version">V2.1</span>
+      </div>
+
+      <div class="top-actions">
+        <span class="region-pill" id="regionName">LOST FOREST</span>
+        <button id="btnInventory" class="chip-btn" type="button" title="Túi đồ (I)">🎒 <span class="hide-sm">Túi [I]</span></button>
+        <button id="btnMap" class="chip-btn" type="button" title="Bản đồ (M)">🗺️ <span class="hide-sm">Bản đồ [M]</span></button>
+        <button id="btnQuest" class="chip-btn" type="button" title="Nhiệm vụ (Q)">📜 <span class="hide-sm">Q</span></button>
+        <div class="audio-ctrl">
+          <button id="audioToggleBtn" class="chip-btn icon-only" type="button" aria-label="Bật/tắt âm thanh">🔊</button>
+          <input id="audioVol" class="vol-slider" type="range" min="0" max="1" step="0.05" value="0.45" aria-label="Âm lượng">
+        </div>
+        <button id="touchToggleBtn" class="chip-btn icon-only" type="button" title="Bật/tắt điều khiển cảm ứng">📱</button>
+      </div>
+    </header>
+
+    <div id="fileNotice" class="file-notice">
+      ES Modules cần chạy qua máy chủ web (Netlify, Live Server hoặc <code>npx serve</code>). Bản V1 backup vẫn mở trực tiếp được tại <a href="./legacy/index-v1.html" style="color:#49d9ed">legacy/index-v1.html</a>.
+    </div>
+
+    <section class="stage" aria-label="Zero Lost World Game Viewport">
+      <canvas id="game" width="800" height="500"></canvas>
+
+      <div id="questTracker" class="quest-tracker"></div>
+      <div id="toastHost" class="toast-host" aria-live="polite"></div>
+
+      <div id="regionBanner" class="region-banner" aria-live="polite">
+        <strong id="bannerTitle">LOST FOREST</strong>
+        <span id="bannerSub">Khu rừng cổ thụ phủ sương sớm</span>
+      </div>
+
+      <!-- Dialogue Box -->
+      <div id="dialogueOverlay" class="dialogue-overlay" role="dialog" aria-modal="true">
+        <div class="dialogue-card">
+          <div class="dlg-head">
+            <strong id="dlgSpeaker">Kai</strong>
+            <span id="dlgRole">Người Gác Rừng</span>
+          </div>
+          <p id="dlgText"></p>
+          <div id="dlgActions" class="dlg-actions"></div>
+        </div>
+      </div>
+
+      <!-- Inventory / Map / Quest Modal -->
+      <div id="panelModal" class="panel-modal" role="dialog" aria-modal="true">
+        <div class="panel-card">
+          <div class="panel-head">
+            <h2 id="panelTitle">TÚI ĐỒ</h2>
+            <button id="panelCloseBtn" class="chip-btn" type="button">✕</button>
+          </div>
+          <div id="panelBody" class="panel-body"></div>
+        </div>
+      </div>
+
+      <!-- Mobile Multi-Touch Controls -->
+      <div id="mobileControls" class="mobile-controls" aria-hidden="false">
+        <div id="joyBase" class="joy-base">
+          <div id="joyKnob" class="joy-knob"></div>
+        </div>
+        <div class="mob-right">
+          <div class="mob-mini-row">
+            <button id="mobInvBtn" class="mob-mini-btn" type="button" aria-label="Túi đồ">🎒</button>
+            <button id="mobMapBtn" class="mob-mini-btn" type="button" aria-label="Bản đồ">🗺️</button>
+            <button id="mobQuestBtn" class="mob-mini-btn" type="button" aria-label="Nhiệm vụ">📜</button>
+          </div>
+          <button id="mobInteractBtn" class="mob-interact-btn" type="button" aria-label="Tương tác">E</button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="hud-bar">
+      <span id="regionSub">Khu rừng cổ thụ phủ sương sớm</span>
+      <span id="waterBadge">🌿 Trên cạn</span>
+      <span>Tọa độ: <b id="coords">1180, 880</b></span>
+      <span class="hide-sm"><b>WASD / Mũi tên</b> Di chuyển · <b>E</b> Tương tác</span>
+    </footer>
+  </main>
+
+  <script>
+    if (location.protocol === "file:") {
+      document.getElementById("fileNotice").classList.add("show");
+    }
+  </script>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

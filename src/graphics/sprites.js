@@ -406,6 +406,61 @@ function buildPlayerBaseFrame(dir, mode, phase) {
   return { canvas, anchorX: 16, anchorY: 37, w: 32, h: 44 };
 }
 
+function buildNpcToHie(phase) {
+  const { canvas, ctx } = makeCanvas(32, 44);
+  const bob = phase === 1 ? 0.5 : 0;
+  softShadow(ctx, 16, 39, 10, 3.5, 0.3);
+
+  ctx.save();
+  ctx.translate(0, Math.round(bob));
+
+  // Giày và quần
+  px(ctx, 10, 28, 5, 8, "#1c2521");
+  px(ctx, 17, 28, 5, 8, "#1c2521");
+  px(ctx, 9, 34, 6, 4, "#44605a");
+  px(ctx, 17, 34, 6, 4, "#44605a");
+
+  // Áo khoác mint/cyan ngắn, trẻ trung
+  px(ctx, 8, 15, 16, 14, "#1a5a4e");
+  px(ctx, 10, 16, 12, 11, "#269e82");
+  // Viền cổ trắng ngà
+  px(ctx, 13, 14, 6, 3, "#d9f5eb");
+  // Khăn quàng cyan sáng
+  px(ctx, 11, 17, 2, 4, "#49d9ed");
+  px(ctx, 19, 17, 2, 4, "#49d9ed");
+  // Cánh tay
+  px(ctx, 7, 18, 3, 8, "#1e7261");
+  px(ctx, 22, 18, 3, 8, "#1e7261");
+  // Bàn tay da hơi sáng
+  px(ctx, 7, 25, 3, 2, "#f0d4b0");
+  px(ctx, 22, 25, 3, 2, "#f0d4b0");
+
+  // Mặt – da sáng hơn Kai/Lyra
+  px(ctx, 9, 5, 14, 10, "#f5cfa0");
+  // Tóc dài đen, một vài sợi cyan highlight
+  px(ctx, 8, 2, 16, 5, "#1a1f2e");
+  px(ctx, 7, 4, 2, 10, "#1a1f2e");   // tóc dài bên trái
+  px(ctx, 23, 4, 2, 10, "#1a1f2e");  // tóc dài bên phải
+  px(ctx, 8, 2, 7, 3, "#252e44");
+  px(ctx, 20, 2, 4, 2, "#49d9ed");   // highlight cyan
+  // Mắt
+  if (phase === 0) {
+    px(ctx, 12, 9, 2, 3, "#1a2235");
+    px(ctx, 18, 9, 2, 3, "#1a2235");
+    px(ctx, 12, 9, 1, 1, "#e5f0ff");
+    px(ctx, 18, 9, 1, 1, "#e5f0ff");
+  } else {
+    // Nháy mắt
+    px(ctx, 12, 10, 2, 1, "#1a2235");
+    px(ctx, 18, 10, 2, 1, "#1a2235");
+  }
+  // Môi nhỏ
+  px(ctx, 14, 13, 4, 1, "#e09080");
+
+  ctx.restore();
+  return { canvas, anchorX: 16, anchorY: 37, w: 32, h: 44 };
+}
+
 function buildNpcSprite(role, phase) {
   const { canvas, ctx } = makeCanvas(32, 44);
   const bob = phase === 1 ? 0.5 : 0;
@@ -552,6 +607,7 @@ export function createSpriteBank() {
     "chest-open": buildChestSprite("open"),
     "npc-kai": [buildNpcSprite("kai", 0), buildNpcSprite("kai", 1)],
     "npc-lyra": [buildNpcSprite("lyra", 0), buildNpcSprite("lyra", 1)],
+    "npc-tohie": [buildNpcToHie(0), buildNpcToHie(1)],
     player
   };
 }

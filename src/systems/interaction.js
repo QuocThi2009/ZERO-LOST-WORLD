@@ -30,7 +30,59 @@ export function findNearestInteractable(player, grid, gameState) {
 }
 
 export function createInteractionSystem({ player, grid, gameState, ui, audio, spawnFloatingText }) {
+  // Theo dõi lần đầu gặp mỗi NPC
+  const metNpc = new Set();
+
   function openNpcDialogue(npcId) {
+    if (npcId === "tohie") {
+      const isFirstMeet = !metNpc.has("tohie");
+      metNpc.add("tohie");
+
+      if (isFirstMeet) {
+        ui.openDialogue({
+          speaker: "ToHie",
+          role: "Người Giữ Rừng Sương Cổ",
+          text: "Chào lữ khách! Tôi là ToHie — người sống lâu nhất trong Rừng Sương huyền bí này. Thế giới ZERO có bốn vùng đất kỳ diệu, mỗi nơi đều ẩn chứa bí ẩn riêng. Hãy nói chuyện với Kai gần đây để bắt đầu hành trình khám phá nhé!",
+          actions: [
+            {
+              label: "Cảm ơn ToHie!",
+              primary: true,
+              onClick: () => {
+                ui.closeDialogue();
+                ui.showToast("💚 ToHie: Chúc bạn có hành trình tuyệt vời!");
+                audio?.playInteract?.();
+              }
+            },
+            { label: "Thế giới này có gì?", onClick: () => {
+              ui.closeDialogue();
+              ui.openDialogue({
+                speaker: "ToHie",
+                role: "Người Giữ Rừng Sương Cổ",
+                text: "Rừng Sương (Lost Forest) là nơi chúng ta đang đứng — cây cối cổ thụ và mạch tinh thể xanh. Phía Đông qua cầu gỗ là Azure Riverbank xanh biếc. Phía Nam là Sunken Ruins — Di Tích Chìm Cổ Đại. Và trên cao là Misty Pine Ridge — Đồi Thông Gió Sương. Bốn vùng đất, một thế giới đang chờ bạn!",
+                actions: [{ label: "Thú vị quá!", primary: true, onClick: () => ui.closeDialogue() }]
+              });
+            }}
+          ]
+        });
+      } else {
+        // Lần sau gặp lại
+        const lines = [
+          "Rừng Sương hôm nay tĩnh lặng và bình yên... Bạn đã khám phá được những điều gì thú vị chưa?",
+          "Mở bản đồ [M] để xem các vùng bạn đã đặt chân tới. Đừng quên khám phá cả bốn phương!",
+          "Tinh thể lam ở ven hồ, thảo mộc dưới tán cây... Thiên nhiên luôn hào phóng với người có lòng kiên nhẫn.",
+          "Kai sẽ cho bạn nhiệm vụ quan trọng. Lyra ở phía Nam biết nhiều bí ẩn của Di Tích Cổ. Hãy ghé thăm họ nhé!"
+        ];
+        const line = lines[Math.floor(Date.now() / 5000) % lines.length];
+        ui.openDialogue({
+          speaker: "ToHie",
+          role: "Người Giữ Rừng Sương Cổ",
+          text: line,
+          actions: [{ label: "Cảm ơn, tạm biệt!", primary: true, onClick: () => ui.closeDialogue() }]
+        });
+      }
+      return;
+    }
+
     if (npcId === "kai") {
       const q = gameState.state.quests.q1_awakening;
       const def = QUEST_DEFS[0];

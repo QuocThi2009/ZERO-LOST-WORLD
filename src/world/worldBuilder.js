@@ -133,6 +133,19 @@ export function buildWorld(seed = WORLD.seed) {
       solid: true,
       interact: { kind: "npc", npcId: "lyra", label: "Nói chuyện với Lyra" }
     },
+    // NPC ToHie – người sống lâu nhất Rừng Sương, đứng gần lều phía Tây Bắc
+    {
+      spriteKey: "npc-tohie",
+      x: 1055,
+      y: 760,
+      halfW: 11,
+      halfH: 9,
+      sortOffset: 10,
+      placeRadius: 26,
+      solid: true,
+      npcLabel: "ToHie",
+      interact: { kind: "npc", npcId: "tohie", label: "Nói chuyện với ToHie" }
+    },
 
     // Sunken Ruins central plaza pillars & decorative beacon
     { spriteKey: "ruin-pillar", x: 1010, y: 2510, halfW: 15, halfH: 12, sortOffset: 8, placeRadius: 34, solid: true },

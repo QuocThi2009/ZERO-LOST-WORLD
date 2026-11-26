@@ -679,3 +679,162 @@ canvas {
     height: 52px;
   }
 }
+
+/* ── Điện thoại dọc (portrait) ── */
+@media (max-width: 540px) and (orientation: portrait) {
+  body {
+    padding: 4px;
+    align-items: flex-start;
+  }
+
+  .shell {
+    width: 100%;
+    gap: 4px;
+  }
+
+  .topbar {
+    gap: 4px;
+  }
+
+  .brand h1 {
+    font-size: 13px;
+    letter-spacing: 1.5px;
+  }
+
+  .version {
+    font-size: 9px;
+    padding: 1px 5px;
+  }
+
+  /* Canvas chiếm toàn chiều ngang, giữ tỷ lệ 16:10 */
+  #game {
+    width: 100% !important;
+    height: auto !important;
+    max-height: 54vw !important; /* 100vw × (500/800) ≈ 62.5, nhưng giới hạn thấp hơn cho điện thoại nhỏ */
+    image-rendering: pixelated;
+  }
+
+  .stage {
+    width: 100%;
+    overflow: hidden;
+    border-radius: 6px;
+  }
+
+  .quest-tracker {
+    max-width: 70%;
+    font-size: 9px;
+    padding: 4px 6px;
+  }
+
+  .hud-bar {
+    font-size: 10px;
+    padding: 5px 8px;
+  }
+
+  /* Điều khiển di động nhỏ hơn */
+  .joy-base {
+    width: 74px;
+    height: 74px;
+  }
+
+  .joy-knob {
+    width: 30px;
+    height: 30px;
+  }
+
+  .mob-interact-btn {
+    width: 50px;
+    height: 50px;
+    font-size: 18px;
+  }
+
+  .mob-mini-btn {
+    width: 34px;
+    height: 34px;
+    font-size: 14px;
+  }
+}
+
+/* ── Điện thoại ngang (landscape) màn hình nhỏ ── */
+@media (max-height: 480px) and (orientation: landscape) {
+  body {
+    padding: 2px 4px;
+    align-items: flex-start;
+  }
+
+  .shell {
+    width: 100%;
+    gap: 2px;
+  }
+
+  .topbar {
+    padding: 2px 0;
+    gap: 4px;
+  }
+
+  .brand h1 {
+    font-size: 12px;
+    letter-spacing: 1px;
+  }
+
+  /* Canvas cao đúng bằng viewport trừ topbar + hud */
+  #game {
+    height: calc(100dvh - 72px) !important;
+    width: auto !important;
+    max-width: 100% !important;
+    image-rendering: pixelated;
+  }
+
+  .stage {
+    display: flex;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: 4px;
+  }
+
+  .hud-bar {
+    font-size: 10px;
+    padding: 3px 8px;
+  }
+
+  .quest-tracker {
+    font-size: 9px;
+    max-width: 55%;
+    padding: 3px 6px;
+  }
+
+  /* Controls ngang – nhỏ hơn, sát mép */
+  .mob-stage {
+    bottom: 2px;
+  }
+
+  .joy-base {
+    width: 70px;
+    height: 70px;
+  }
+
+  .joy-knob {
+    width: 28px;
+    height: 28px;
+  }
+
+  .mob-interact-btn {
+    width: 46px;
+    height: 46px;
+    font-size: 17px;
+  }
+
+  .mob-mini-btn {
+    width: 32px;
+    height: 32px;
+    font-size: 13px;
+  }
+
+  .mob-mini-row {
+    gap: 4px;
+  }
+
+  .mob-right {
+    gap: 5px;
+  }
+}
