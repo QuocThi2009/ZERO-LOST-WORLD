@@ -20,7 +20,7 @@ export function createMobileControls({ input, onInteract, onTogglePanel }) {
   let joyPointerId = null;
   let centerX = 0;
   let centerY = 0;
-  const maxRadius = 40;
+  let maxRadius = 40;
 
   function setEnabled(flag) {
     enabled = Boolean(flag);
@@ -57,6 +57,7 @@ export function createMobileControls({ input, onInteract, onTogglePanel }) {
     e.preventDefault();
     joyPointerId = e.pointerId;
     const rect = joyBaseEl.getBoundingClientRect();
+    maxRadius = Math.max(20, rect.width * 0.36);
     centerX = rect.left + rect.width * 0.5;
     centerY = rect.top + rect.height * 0.5;
     joyBaseEl.setPointerCapture?.(e.pointerId);

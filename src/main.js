@@ -4,12 +4,15 @@ import { createInput } from "./core/input.js";
 import { createPlayer, getPlayerSprite, updatePlayer } from "./entities/player.js";
 import { createSpriteBank } from "./graphics/sprites.js";
 import { createGameState } from "./systems/gameState.js";
+import { createSaveSystem } from "./systems/saveSystem.js";
 import { createInteractionSystem } from "./systems/interaction.js";
 import { createMobileControls } from "./ui/mobileControls.js";
 import { createUIPanels } from "./ui/panels.js";
+import { createMainMenu } from "./ui/mainMenu.js";
+import { drawInterior, INTERIORS } from "./world/interiors.js";
 import { ChunkRenderer } from "./world/chunkRenderer.js";
 import { SPAWN, WORLD, getRegionAt } from "./world/regions.js";
-import { buildWorld } from "./world/worldBuilder.js";
+import { buildWorld, getWaterState } from "./world/worldBuilder.js";
 
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
@@ -40,6 +43,11 @@ const camera = createCamera(VIEW_W, VIEW_H, WORLD.width, WORLD.height);
 const gameState = createGameState();
 const audio = createAudioSystem();
 const ui = createUIPanels({ gameState, player, world });
+const saveSystem = createSaveSystem();
+let isPlaying = false;
+let menu;
+let interiorId = null;
+let outdoorReturn = null;
 
 // Unlock Web Audio strictly on first user gesture
 function unlockAudioOnce() {
@@ -135,7 +143,8 @@ const interaction = createInteractionSystem({
   gameState,
   ui,
   audio,
-  spawnFloatingText
+  spawnFloatingText,
+  onEnterInterior: enterInterior
 });
 
 let nearestTarget = null;
@@ -149,6 +158,7 @@ function triggerInteract() {
     ui.closePanel();
     return;
   }
+  if (interiorId) { exitInterior(); return; }
   if (nearestTarget) {
     interaction.handleInteract(nearestTarget);
   }
@@ -156,6 +166,7 @@ function triggerInteract() {
 
 const input = createInput(window, {
   onKeyPress(key) {
+    if (!isPlaying && key !== "escape") return;
     if (key === "e") {
       triggerInteract();
     } else if (key === "enter" || key === " ") {
@@ -169,6 +180,7 @@ const input = createInput(window, {
     } else if (key === "escape") {
       if (ui.isDialogueOpen()) ui.closeDialogue();
       else if (ui.getActivePanel()) ui.closePanel();
+      else if (isPlaying) { saveProgress(); isPlaying = false; input.clear(); menu.open(); }
     }
   }
 });
@@ -215,8 +227,153 @@ function updateRegionHUD(region, showBanner) {
 
 updateRegionHUD(getRegionAt(player.x, player.y), false);
 
+function saveProgress() {
+  if (!isPlaying) return false;
+  const ok = saveSystem.write({
+    player: { x: player.x, y: player.y, dir: player.dir, gender: player.gender, speedMultiplier: player.speedMultiplier },
+    gameState: gameState.serialize(),
+    scene: interiorId ? { id: interiorId, returnPosition: outdoorReturn } : null
+  });
+  menu?.refresh();
+  if (!ok) menu?.showStatus("Lưu thất bại. Hãy kiểm tra dung lượng lưu của trình duyệt.");
+  return ok;
+}
+
+function syncWorldProps() {
+  for (const prop of world.props) {
+    const info = prop.interact;
+    if (!info) continue;
+    if (info.kind === "chest") {
+      const opened = gameState.state.openedChests.has(info.chestId);
+      prop.spriteKey = opened ? "chest-open" : info.locked ? "chest-locked" : "chest-closed";
+      info.label = opened ? "Rương đã mở" : info.closedLabel || info.label;
+    } else if (info.kind === "resource") {
+      prop.solid = false;
+    }
+  }
+}
+
+function startNewGame(gender) {
+  gameState.reset();
+  player.x = SPAWN.x; player.y = SPAWN.y; player.gender = gender;
+  interiorId = null; outdoorReturn = null;
+  player.dir = "down"; player.speedMultiplier = 1; player.waterState = "dry";
+  player.moving = false; player.stepTimer = 0; player.idleTimer = 0;
+  player.actionTimer = 0; player.actionType = null; player.lastStepBeat = -1;
+  syncWorldProps();
+  camera.snapTo(player.x, player.y);
+  gameState.markExplored(player.x, player.y, getRegionAt(player.x, player.y).id);
+  activeRegionId = "";
+  updateRegionHUD(getRegionAt(player.x, player.y), false);
+  isPlaying = true;
+  ui.refreshQuestTracker();
+  saveProgress();
+}
+
+function continueGame(save) {
+  if (!gameState.restore(save.gameState)) return false;
+  player.x = Math.max(18, Math.min(WORLD.width - 18, save.player.x));
+  player.y = Math.max(18, Math.min(WORLD.height - 18, save.player.y));
+  player.dir = ["up", "down", "left", "right"].includes(save.player.dir) ? save.player.dir : "down";
+  player.gender = save.player.gender === "male" ? "male" : "female";
+  player.speedMultiplier = Number.isFinite(save.player.speedMultiplier) ? save.player.speedMultiplier : gameState.hasItem("explorer_emblem") ? 1.28 : gameState.hasItem("wind_charm") ? 1.18 : 1;
+  player.moving = false; player.actionTimer = 0; player.actionType = null;
+  interiorId = INTERIORS[save.scene?.id] ? save.scene.id : null;
+  outdoorReturn = interiorId && Number.isFinite(save.scene?.returnPosition?.x) && Number.isFinite(save.scene?.returnPosition?.y)
+    ? { x: save.scene.returnPosition.x, y: save.scene.returnPosition.y }
+    : null;
+  if (interiorId) {
+    player.x = Math.max(55, Math.min(745, player.x));
+    player.y = Math.max(80, Math.min(410, player.y));
+    regionNameEl.textContent = "AZURE VILLAGE";
+    regionSubEl.textContent = INTERIORS[interiorId].name;
+    coordsEl.textContent = "Trong nhà";
+    waterBadgeEl.textContent = "🏠 Trong nhà";
+    player.waterState = "dry";
+  } else {
+    player.waterState = getWaterState(player.x, player.y, player.halfW);
+  }
+  syncWorldProps();
+  camera.snapTo(interiorId ? 400 : player.x, interiorId ? 250 : player.y);
+  activeRegionId = "";
+  if (!interiorId) updateRegionHUD(getRegionAt(player.x, player.y), false);
+  isPlaying = true;
+  ui.refreshQuestTracker();
+  return true;
+}
+
+function enterInterior(id) {
+  const room = INTERIORS[id];
+  if (!room || interiorId) return;
+  outdoorReturn = { x: player.x, y: player.y };
+  audio.playDoor();
+  interiorId = id;
+  player.x = room.spawn.x; player.y = room.spawn.y;
+  player.waterState = "dry"; player.moving = false; player.actionTimer = 0; player.actionType = null;
+  regionNameEl.textContent = "AZURE VILLAGE";
+  regionSubEl.textContent = room.name;
+  coordsEl.textContent = "Trong nhà";
+  waterBadgeEl.textContent = "🏠 Trong nhà";
+  camera.snapTo(400, 250);
+  nearestTarget = null;
+  input.clear();
+  saveProgress();
+}
+
+function exitInterior() {
+  if (!interiorId) return;
+  audio.playDoor();
+  interiorId = null;
+  player.x = outdoorReturn?.x ?? 3850;
+  player.y = outdoorReturn?.y ?? 966;
+  outdoorReturn = null;
+  player.moving = false; player.waterState = "dry";
+  camera.snapTo(player.x, player.y);
+  activeRegionId = "";
+  updateRegionHUD(getRegionAt(player.x, player.y), false);
+  input.clear();
+  saveProgress();
+}
+
+function updateInterior(dt) {
+  const { dx, dy } = input.getMoveVector();
+  player.moving = dx !== 0 || dy !== 0;
+  if (dx < 0) player.dir = "left";
+  else if (dx > 0) player.dir = "right";
+  else if (dy < 0) player.dir = "up";
+  else if (dy > 0) player.dir = "down";
+  if (player.moving) {
+    const distance = player.baseSpeed * player.speedMultiplier * dt;
+    player.x = Math.max(48, Math.min(752, player.x + dx * distance));
+    player.y = Math.max(78, Math.min(410, player.y + dy * distance));
+    player.stepTimer += 0.16 * dt;
+    player.idleTimer = 0;
+    const beat = Math.floor(player.stepTimer);
+    if (beat !== player.lastStepBeat) { player.lastStepBeat = beat; if (beat % 2) audio.playStep("dry"); }
+  } else {
+    player.stepTimer = 0; player.lastStepBeat = -1; player.idleTimer += 0.025 * dt;
+  }
+  player.waterState = "dry";
+  mobile.updatePrompt({ interact: { kind: "door" } });
+}
+
+menu = createMainMenu({
+  saveSystem, audio, mobile,
+  onStart: startNewGame,
+  onContinue: continueGame,
+  onResume() { input.clear(); isPlaying = true; },
+  onPause() { saveProgress(); isPlaying = false; input.clear(); }
+});
+
 function update(dt) {
   worldTime += dt;
+
+  if (interiorId) {
+    if (!ui.isOverlayBlocking()) updateInterior(dt);
+    else player.moving = false;
+    nearestTarget = null;
+    return;
+  }
 
   if (!ui.isOverlayBlocking()) {
     const region = updatePlayer(player, input, world.grid, dt, {
@@ -245,7 +402,7 @@ function update(dt) {
   nearestTarget = ui.isOverlayBlocking() ? null : interaction.findNearest();
   mobile.updatePrompt(nearestTarget);
 
-  camera.follow(player.x, player.y, dt);
+  if (!interiorId) camera.follow(player.x, player.y, dt);
 
   if (bannerTimer > 0) {
     bannerTimer -= dt;
@@ -283,6 +440,12 @@ function update(dt) {
 }
 
 function draw() {
+  if (interiorId) {
+    drawInterior(ctx, INTERIORS[interiorId]);
+    const sprite = getPlayerSprite(player, sprites);
+    ctx.drawImage(sprite.canvas, Math.round(player.x - sprite.anchorX), Math.round(player.y - sprite.anchorY));
+    return;
+  }
   const camX = Math.round(camera.x);
   const camY = Math.round(camera.y);
 
@@ -301,6 +464,18 @@ function draw() {
       Math.round(rp.y - camY),
       rp.r * 1.4,
       rp.r * 0.7,
+      0,
+      0,
+      Math.PI * 2
+    );
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(210, 252, 255, ${(rp.alpha * 0.38).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.ellipse(
+      Math.round(rp.x - camX),
+      Math.round(rp.y - camY),
+      rp.r * 0.82,
+      rp.r * 0.42,
       0,
       0,
       Math.PI * 2
@@ -430,10 +605,14 @@ function loop(now) {
     if (!lastTime) lastTime = now;
     const dt = Math.min((now - lastTime) / 16.6667, 2);
     lastTime = now;
-    update(dt);
-    draw();
+    if (isPlaying) {
+      update(dt);
+      draw();
+    }
   }
   requestAnimationFrame(loop);
 }
 
 requestAnimationFrame(loop);
+setInterval(saveProgress, 15000);
+window.addEventListener("pagehide", saveProgress);

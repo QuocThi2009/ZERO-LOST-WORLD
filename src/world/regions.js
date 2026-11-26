@@ -86,7 +86,7 @@ export function getRegionAt(x, y) {
 // Interconnected road network linking all 4 regions in a full loop
 export const PATHS = [
   // Lost Forest center -> East into Azure Riverbank (across main bridge)
-  { x1: 1180, y1: 880, x2: 3550, y2: 900, width: 52, style: "dirt" },
+  { x1: 1180, y1: 880, x2: 4300, y2: 900, width: 52, style: "dirt" },
   // Lost Forest center -> West glade & North clearing
   { x1: 420, y1: 880, x2: 1180, y2: 880, width: 46, style: "dirt" },
   { x1: 1180, y1: 340, x2: 1180, y2: 880, width: 46, style: "dirt" },

@@ -8,10 +8,7 @@ const EXPLORE_ROWS = Math.ceil(WORLD.height / EXPLORE_CELL);
 export function createGameState() {
   const state = {
     inventory: Object.create(null),
-    quests: {
-      q1_awakening: { status: "available" },
-      q2_ruins: { status: "available" }
-    },
+    quests: Object.fromEntries(QUEST_DEFS.map(quest => [quest.id, { status: "available" }])),
     activeQuestId: "q1_awakening",
     openedChests: new Set(),
     collectedNodes: new Set(),
@@ -116,6 +113,59 @@ export function createGameState() {
     return QUEST_DEFS.find(q => q.id === state.activeQuestId) || QUEST_DEFS[0];
   }
 
+  function serialize() {
+    return {
+      inventory: { ...state.inventory },
+      quests: Object.fromEntries(Object.entries(state.quests).map(([id, quest]) => [id, { ...quest }])),
+      activeQuestId: state.activeQuestId,
+      openedChests: [...state.openedChests],
+      collectedNodes: [...state.collectedNodes],
+      readTablets: [...state.readTablets],
+      discoveredRegions: [...state.discoveredRegions],
+      exploredGrid: Array.from(state.exploredGrid)
+    };
+  }
+
+  function restore(snapshot) {
+    if (!snapshot || typeof snapshot !== "object") return false;
+    for (const key of Object.keys(state.inventory)) delete state.inventory[key];
+    for (const [id, count] of Object.entries(snapshot.inventory || {})) {
+      if (ITEMS[id] && Number.isFinite(count) && count > 0) state.inventory[id] = Math.floor(count);
+    }
+    for (const def of QUEST_DEFS) {
+      const saved = snapshot.quests?.[def.id]?.status;
+      state.quests[def.id].status = ["available", "active", "ready", "completed"].includes(saved) ? saved : "available";
+    }
+    const active = snapshot.activeQuestId;
+    state.activeQuestId = state.quests[active] ? active : QUEST_DEFS.find(q => state.quests[q.id].status !== "completed")?.id || QUEST_DEFS[0].id;
+    const restoreSet = (target, values) => {
+      target.clear();
+      if (Array.isArray(values)) for (const value of values) if (typeof value === "string") target.add(value);
+    };
+    restoreSet(state.openedChests, snapshot.openedChests);
+    restoreSet(state.collectedNodes, snapshot.collectedNodes);
+    restoreSet(state.readTablets, snapshot.readTablets);
+    restoreSet(state.discoveredRegions, snapshot.discoveredRegions);
+    state.discoveredRegions.add("lost-forest");
+    state.exploredGrid.fill(0);
+    if (Array.isArray(snapshot.exploredGrid)) {
+      for (let i = 0; i < Math.min(snapshot.exploredGrid.length, state.exploredGrid.length); i++) {
+        state.exploredGrid[i] = snapshot.exploredGrid[i] ? 1 : 0;
+      }
+    }
+    syncQuestReadiness();
+    return true;
+  }
+
+  function reset() {
+    for (const key of Object.keys(state.inventory)) delete state.inventory[key];
+    for (const def of QUEST_DEFS) state.quests[def.id] = { status: "available" };
+    state.activeQuestId = QUEST_DEFS[0].id;
+    state.openedChests.clear(); state.collectedNodes.clear(); state.readTablets.clear();
+    state.discoveredRegions.clear(); state.discoveredRegions.add("lost-forest");
+    state.exploredGrid.fill(0);
+  }
+
   return {
     state,
     getItemCount,
@@ -127,6 +177,9 @@ export function createGameState() {
     startQuest,
     completeQuest,
     markExplored,
-    getActiveQuestDef
+    getActiveQuestDef,
+    serialize,
+    restore,
+    reset
   };
 }

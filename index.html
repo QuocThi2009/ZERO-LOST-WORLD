@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>ZERO: LOST WORLD V2.1</title>
+  <title>ZERO: LOST WORLD V3.0</title>
   <link rel="stylesheet" href="./styles/main.css">
 </head>
 <body>
@@ -11,11 +11,12 @@
     <header class="topbar">
       <div class="brand">
         <h1>ZERO: LOST WORLD</h1>
-        <span class="version">V2.1</span>
+        <span class="version">V3.0</span>
       </div>
 
       <div class="top-actions">
         <span class="region-pill" id="regionName">LOST FOREST</span>
+        <button id="btnMenu" class="chip-btn" type="button">☰ <span class="hide-sm">Menu</span></button>
         <button id="btnInventory" class="chip-btn" type="button" title="Túi đồ (I)">🎒 <span class="hide-sm">Túi [I]</span></button>
         <button id="btnMap" class="chip-btn" type="button" title="Bản đồ (M)">🗺️ <span class="hide-sm">Bản đồ [M]</span></button>
         <button id="btnQuest" class="chip-btn" type="button" title="Nhiệm vụ (Q)">📜 <span class="hide-sm">Q</span></button>
@@ -88,6 +89,33 @@
       <span class="hide-sm"><b>WASD / Mũi tên</b> Di chuyển · <b>E</b> Tương tác</span>
     </footer>
   </main>
+
+  <section id="mainMenu" class="main-menu show" aria-hidden="false" aria-label="Menu chính">
+    <div class="menu-card">
+      <div class="menu-brand"><span class="menu-orbit">✦</span><p>AN EXPLORER'S TALE</p><h1>ZERO:<br><em>LOST WORLD</em></h1><span class="menu-edition">VERSION 3.0 · THE AWAKENING</span></div>
+      <div class="menu-content">
+        <p class="menu-kicker">CHỌN NHÂN VẬT</p>
+        <div class="character-choices">
+          <button class="character-card" data-character="male" type="button"><span class="character-preview male-preview">♂</span><strong>Nam</strong><small>Nhà thám hiểm</small></button>
+          <button class="character-card selected" data-character="female" type="button"><span class="character-preview female-preview">♀</span><strong>Nữ</strong><small>Nhà thám hiểm</small></button>
+        </div>
+        <div class="menu-actions">
+          <button id="menuPlay" class="menu-button primary" type="button">PLAY <span>→</span></button>
+          <button id="menuContinue" class="menu-button" type="button">CONTINUE <small>Tiếp tục hành trình</small></button>
+          <button id="menuNewGame" class="menu-button" type="button">NEW GAME <small>Bắt đầu chuyến đi mới</small></button>
+          <button id="menuSettingsBtn" class="menu-button" type="button">SETTINGS <small>Âm thanh · Điều khiển</small></button>
+        </div>
+        <p id="menuStatus" class="menu-status" aria-live="polite"></p>
+      </div>
+      <div id="menuSettings" class="settings-sheet" aria-label="Cài đặt">
+        <div class="settings-head"><strong>Cài đặt</strong><button id="settingsClose" class="chip-btn" type="button" aria-label="Đóng cài đặt">×</button></div>
+        <label for="menuVolume">Âm lượng</label><input id="menuVolume" type="range" min="0" max="1" step="0.05" value="0.45">
+        <label class="setting-check"><input id="menuMute" type="checkbox"> Tắt âm thanh</label>
+        <label class="setting-check"><input id="menuTouch" type="checkbox"> Bật điều khiển cảm ứng</label>
+      </div>
+    </div>
+    <div class="menu-footer">WASD / PHÍM MŨI TÊN DI CHUYỂN <span>·</span> E TƯƠNG TÁC</div>
+  </section>
 
   <script>
     if (location.protocol === "file:") {

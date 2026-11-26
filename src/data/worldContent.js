@@ -46,6 +46,14 @@ export const ITEMS = {
     icon: "🧭",
     color: "#49d9ed",
     description: "Chứng nhận người khám phá 4 vùng đất. Tăng tổng tốc độ lên +28%."
+  },
+  wild_berry: {
+    id: "wild_berry",
+    name: "Quả Mọng Rừng",
+    category: "Thực phẩm",
+    icon: "🫐",
+    color: "#c49bf2",
+    description: "Quả mọng ngọt quanh Azure Riverbank."
   }
 };
 
@@ -73,6 +81,15 @@ export const QUEST_DEFS = [
     ],
     rewards: ["explorer_emblem"],
     marker: { x: 1130, y: 2610, label: "Lyra · Sunken Ruins" }
+  },
+  {
+    id: "q3_harvest",
+    title: "Mùa Quả Mọng",
+    giver: "Mira",
+    summary: "Tìm 4 quả mọng quanh Azure Riverbank rồi mang về cho Mira.",
+    requirements: [{ type: "item", itemId: "wild_berry", label: "Quả Mọng Rừng", target: 4 }],
+    rewards: ["azure_crystal", "azure_crystal", "azure_crystal"],
+    marker: { x: 3700, y: 920, label: "Mira · Azure Village" }
   }
 ];
 

@@ -90,6 +90,7 @@ export function buildWorld(seed = WORLD.seed) {
   let nextId = 1;
 
   function addProp(prop) {
+    if (prop.interact?.kind === "chest") prop.interact.closedLabel = prop.interact.label;
     prop.id = nextId++;
     props.push(prop);
     grid.insert(prop);
@@ -108,6 +109,22 @@ export function buildWorld(seed = WORLD.seed) {
 
   // 1. Hand-placed world landmarks, NPCs, signs, chests, tablets & gatherable resources
   const landmarks = [
+    {
+      spriteKey: "village-house", x: 3850, y: 900, halfW: 40, halfH: 24,
+      sortOffset: 4, placeRadius: 55, solid: true
+    },
+    { spriteKey: "village-house", x: 4040, y: 865, halfW: 40, halfH: 24, sortOffset: 4, placeRadius: 55, solid: true },
+    { spriteKey: "village-house", x: 4225, y: 900, halfW: 40, halfH: 24, sortOffset: 4, placeRadius: 55, solid: true },
+    {
+      spriteKey: "signpost", x: 3850, y: 966, halfW: 10, halfH: 8,
+      sortOffset: 6, placeRadius: 20, solid: false,
+      interact: { kind: "door", interiorId: "village_home", label: "Vào nhà của Mira" }
+    },
+    {
+      spriteKey: "signpost", x: 4040, y: 931, halfW: 10, halfH: 8,
+      sortOffset: 6, placeRadius: 20, solid: false,
+      interact: { kind: "door", interiorId: "village_guest_room", label: "Vào nhà khách" }
+    },
     // Lost Forest camp & Guide NPC Kai
     { spriteKey: "campfire", x: 1110, y: 810, halfW: 15, halfH: 10, sortOffset: 4, placeRadius: 28, solid: true },
     {
@@ -145,6 +162,20 @@ export function buildWorld(seed = WORLD.seed) {
       solid: true,
       npcLabel: "ToHie",
       interact: { kind: "npc", npcId: "tohie", label: "Nói chuyện với ToHie" }
+    },
+
+    // Azure Village: Mira and the seasonal berry gathering activity
+    {
+      spriteKey: "npc-mira",
+      x: 3700,
+      y: 920,
+      halfW: 11,
+      halfH: 9,
+      sortOffset: 10,
+      placeRadius: 26,
+      solid: true,
+      npcLabel: "Mira",
+      interact: { kind: "npc", npcId: "mira", label: "Nói chuyện với Mira" }
     },
 
     // Sunken Ruins central plaza pillars & decorative beacon
@@ -316,7 +347,11 @@ export function buildWorld(seed = WORLD.seed) {
     { id: "cry_4", itemId: "azure_crystal", spriteKey: "crystal", x: 3120, y: 1440, label: "Nhặt Tinh Thể Suối" },
     { id: "cry_5", itemId: "azure_crystal", spriteKey: "crystal", x: 3990, y: 630, label: "Nhặt Tinh Thể Đầm Ngọc" },
     { id: "cry_6", itemId: "azure_crystal", spriteKey: "crystal", x: 410, y: 3170, label: "Nhặt Tinh Thể Cổ" },
-    { id: "cry_7", itemId: "azure_crystal", spriteKey: "crystal", x: 4120, y: 2245, label: "Nhặt Tinh Thể Suối Lạnh" }
+    { id: "cry_7", itemId: "azure_crystal", spriteKey: "crystal", x: 4120, y: 2245, label: "Nhặt Tinh Thể Suối Lạnh" },
+    { id: "berry_1", itemId: "wild_berry", spriteKey: "berry-bush", x: 3940, y: 1010, label: "Hái Quả Mọng" },
+    { id: "berry_2", itemId: "wild_berry", spriteKey: "berry-bush", x: 4060, y: 1040, label: "Hái Quả Mọng" },
+    { id: "berry_3", itemId: "wild_berry", spriteKey: "berry-bush", x: 4180, y: 980, label: "Hái Quả Mọng" },
+    { id: "berry_4", itemId: "wild_berry", spriteKey: "berry-bush", x: 4300, y: 1060, label: "Hái Quả Mọng" }
   ];
 
   for (let i = 0; i < resourceNodes.length; i++) {

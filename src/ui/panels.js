@@ -231,6 +231,9 @@ export function createUIPanels({ gameState, player, world }) {
       } else if (p.interact.kind === "chest" && !gameState.state.openedChests.has(p.interact.chestId)) {
         mctx.fillStyle = "#f2cd6d";
         mctx.fillRect(p.x * scale - 2.5, p.y * scale - 2.5, 5, 5);
+      } else if (p.interact.kind === "door") {
+        mctx.fillStyle = "#e8a878";
+        mctx.fillRect(p.x * scale - 3, p.y * scale - 3, 6, 6);
       }
     }
 

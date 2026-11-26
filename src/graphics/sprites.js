@@ -226,12 +226,16 @@ function buildCrystalCluster() {
   return { canvas, anchorX: 17, anchorY: 28, w: 34, h: 38 };
 }
 
-function buildPlayerBaseFrame(dir, mode, phase) {
+function buildPlayerBaseFrame(dir, mode, phase, gender = "male") {
   // 32x44 crisp modern pixel-art character: blue hoodie, black hair, backpack
   const { canvas, ctx } = makeCanvas(32, 44);
   const isSwim = mode === "swim";
   const isWade = mode === "wade";
   const isInteract = mode === "interact";
+  const shirt = gender === "female" ? ["#48294f", "#75427a", "#a65e9b"] : ["#152a43", "#26466d", "#345e8f"];
+  const skin = gender === "female" ? "#f2c19d" : "#ebb992";
+  const skinShade = gender === "female" ? "#dfa984" : "#d9a27b";
+  const hair = gender === "female" ? ["#35223e", "#49304f", "#62446b"] : ["#191b26", "#232736", "#2d3245"];
 
   // Smooth natural bobbing & delayed hair/backpack motion
   let bob = 0;
@@ -280,22 +284,22 @@ function buildPlayerBaseFrame(dir, mode, phase) {
     }
 
     // Upper hoodie shoulders
-    px(ctx, 9, 15, 14, 9, "#152a43");
-    px(ctx, 10, 16, 12, 7, "#26466d");
-    px(ctx, 11, 16, 10, 4, "#345e8f");
+    px(ctx, 9, 15, 14, 9, shirt[0]);
+    px(ctx, 10, 16, 12, 7, shirt[1]);
+    px(ctx, 11, 16, 10, 4, shirt[2]);
 
     // Animated swim arms
     if (dir === "right" || dir === "left") {
       const reach = stroke === 1 ? 6 : stroke === 2 ? 4 : stroke === 3 ? 1 : 2;
       px(ctx, 16 + reach, 18, 6, 3, "#213d5e");
-      px(ctx, 21 + reach, 18, 3, 2, "#e3b38d");
+      px(ctx, 21 + reach, 18, 3, 2, skin);
     } else {
       const leftY = stroke === 1 ? 12 : stroke === 2 ? 15 : 19;
       const rightY = stroke === 3 ? 12 : stroke === 0 ? 15 : 19;
       px(ctx, 6, leftY, 3, 6, "#213d5e");
-      px(ctx, 6, leftY + (leftY < 16 ? 0 : 4), 3, 2, "#e3b38d");
+      px(ctx, 6, leftY + (leftY < 16 ? 0 : 4), 3, 2, skin);
       px(ctx, 23, rightY, 3, 6, "#213d5e");
-      px(ctx, 23, rightY + (rightY < 16 ? 0 : 4), 3, 2, "#e3b38d");
+      px(ctx, 23, rightY + (rightY < 16 ? 0 : 4), 3, 2, skin);
     }
   } else {
     // 4-phase stride calculation
@@ -328,9 +332,9 @@ function buildPlayerBaseFrame(dir, mode, phase) {
     }
 
     // Blue hoodie torso
-    px(ctx, 9, 15, 14, 14, "#152a43");
-    px(ctx, 10, 16, 12, 11, "#26466d");
-    px(ctx, 11, 16, 10, 6, "#345e8f");
+    px(ctx, 9, 15, 14, 14, shirt[0]);
+    px(ctx, 10, 16, 12, 11, shirt[1]);
+    px(ctx, 11, 16, 10, 6, shirt[2]);
 
     // Arm swing / interact reach
     const armA = mode === "walk" || isWade ? (phase === 1 ? -2 : phase === 3 ? 2 : 0) : 0;
@@ -338,17 +342,17 @@ function buildPlayerBaseFrame(dir, mode, phase) {
     if (isInteract) {
       if (dir === "right" || dir === "left") {
         px(ctx, 21, 17, 6, 4, "#213d5e");
-        px(ctx, 26, 17, 3, 3, "#e3b38d");
+        px(ctx, 26, 17, 3, 3, skin);
       } else {
         px(ctx, 7, 17, 3, 9, "#213d5e");
         px(ctx, 22, 16, 4, 7, "#213d5e");
-        px(ctx, 23, 22, 3, 3, "#e3b38d");
+        px(ctx, 23, 22, 3, 3, skin);
       }
     } else {
       px(ctx, 7, 17 + armA, 3, 9, "#213d5e");
       px(ctx, 22, 17 + armB, 3, 9, "#213d5e");
-      px(ctx, 7, 25 + armA, 3, 2, "#e3b38d");
-      px(ctx, 22, 25 + armB, 3, 2, "#e3b38d");
+      px(ctx, 7, 25 + armA, 3, 2, skin);
+      px(ctx, 22, 25 + armB, 3, 2, skin);
     }
 
     if (dir === "up") {
@@ -365,22 +369,23 @@ function buildPlayerBaseFrame(dir, mode, phase) {
   }
 
   // Head & ears
-  px(ctx, 9, 5, 14, 11, "#ebb992");
-  px(ctx, 8, 9, 2, 4, "#d9a27b");
-  px(ctx, 22, 9, 2, 4, "#d9a27b");
+  px(ctx, 9, 5, 14, 11, skin);
+  px(ctx, 8, 9, 2, 4, skinShade);
+  px(ctx, 22, 9, 2, 4, skinShade);
 
   // Layered modern black hair with subtle bounce
-  px(ctx, 9, 2 + hairShift, 14, 5, "#191b26");
-  px(ctx, 8, 4 + hairShift, 16, 5, "#232736");
-  px(ctx, 11, 1 + hairShift, 10, 3, "#2d3245");
+  px(ctx, 9, 2 + hairShift, 14, 5, hair[0]);
+  px(ctx, 8, 4 + hairShift, 16, 5, hair[1]);
+  px(ctx, 11, 1 + hairShift, 10, 3, hair[2]);
+  if (gender === "female" && dir !== "up") px(ctx, dir === "left" ? 7 : 21, 10 + hairShift, 4, 9, hair[0]);
 
   const blink = mode === "idle" && phase === 1;
   if (dir === "up") {
-    px(ctx, 9, 4 + hairShift, 14, 11, "#1d202d");
-    px(ctx, 11, 5 + hairShift, 10, 6, "#282c3d");
+    px(ctx, 9, 4 + hairShift, 14, 11, hair[0]);
+    px(ctx, 11, 5 + hairShift, 10, 6, hair[1]);
   } else if (dir === "right" || dir === "left") {
-    px(ctx, 8, 5 + hairShift, 6, 8, "#1d202d");
-    px(ctx, 11, 12, 10, 3, "#dfaa84");
+    px(ctx, 8, 5 + hairShift, 6, 8, hair[0]);
+    px(ctx, 11, 12, 10, 3, skinShade);
     if (blink) {
       px(ctx, 19, 10, 2, 1, "#1d2635");
     } else {
@@ -388,9 +393,9 @@ function buildPlayerBaseFrame(dir, mode, phase) {
       px(ctx, 19, 9, 1, 1, "#dce6f2");
     }
   } else {
-    px(ctx, 8, 6 + hairShift, 3, 5, "#1d202d");
-    px(ctx, 21, 6 + hairShift, 3, 5, "#1d202d");
-    px(ctx, 11, 12, 10, 3, "#dfaa84");
+    px(ctx, 8, 6 + hairShift, 3, 5, hair[0]);
+    px(ctx, 21, 6 + hairShift, 3, 5, hair[0]);
+    px(ctx, 11, 12, 10, 3, skinShade);
     if (blink) {
       px(ctx, 12, 10, 2, 1, "#1d2635");
       px(ctx, 18, 10, 2, 1, "#1d2635");
@@ -491,7 +496,7 @@ function buildNpcSprite(role, phase) {
     px(ctx, 8, 4, 16, 4, "#664733");
     px(ctx, 12, 9, 2, 3, "#1d2635");
     px(ctx, 18, 9, 2, 3, "#1d2635");
-  } else {
+  } else if (role === "lyra") {
     // Scholar Lyra: deep slate-teal coat, glowing cyan pendant
     px(ctx, 8, 15, 16, 15, "#1c384a");
     px(ctx, 10, 16, 12, 12, "#2b556e");
@@ -506,6 +511,21 @@ function buildNpcSprite(role, phase) {
     px(ctx, 8, 6, 3, 7, "#323d4f");
     px(ctx, 21, 6, 3, 7, "#323d4f");
     px(ctx, 19, 4, 3, 2, "#49d9ed");
+    px(ctx, 12, 9, 2, 3, "#1d2635");
+    px(ctx, 18, 9, 2, 3, "#1d2635");
+  } else {
+    // Mira: village gardener in warm berry-red clothes.
+    px(ctx, 8, 15, 16, 15, "#5a344b");
+    px(ctx, 10, 16, 12, 12, "#a65370");
+    px(ctx, 15, 17, 2, 5, "#f2cd6d");
+    px(ctx, 7, 18, 3, 8, "#74415a");
+    px(ctx, 22, 18, 3, 8, "#74415a");
+    px(ctx, 7, 25, 3, 2, "#edc2a1");
+    px(ctx, 22, 25, 3, 2, "#edc2a1");
+    px(ctx, 9, 5, 14, 10, "#edc2a1");
+    px(ctx, 8, 2, 16, 6, "#53364a");
+    px(ctx, 8, 6, 3, 7, "#53364a");
+    px(ctx, 21, 6, 3, 7, "#53364a");
     px(ctx, 12, 9, 2, 3, "#1d2635");
     px(ctx, 18, 9, 2, 3, "#1d2635");
   }
@@ -558,6 +578,19 @@ function buildHerbSprite() {
   return { canvas, anchorX: 14, anchorY: 20, w: 28, h: 28 };
 }
 
+function buildBerryBush() {
+  const { canvas, ctx } = makeCanvas(34, 30);
+  softShadow(ctx, 17, 25, 12, 3, 0.22);
+  px(ctx, 7, 16, 20, 8, "#285d40");
+  px(ctx, 10, 12, 15, 9, "#397a4d");
+  px(ctx, 13, 9, 9, 8, "#4c9657");
+  px(ctx, 10, 15, 3, 3, "#b486eb");
+  px(ctx, 19, 12, 3, 3, "#d3a9ff");
+  px(ctx, 23, 17, 3, 3, "#a876d4");
+  px(ctx, 15, 19, 3, 3, "#d3a9ff");
+  return { canvas, anchorX: 17, anchorY: 23, w: 34, h: 30 };
+}
+
 function buildTabletSprite() {
   const { canvas, ctx } = makeCanvas(34, 42);
   softShadow(ctx, 17, 35, 12, 4, 0.28);
@@ -573,18 +606,39 @@ function buildTabletSprite() {
   return { canvas, anchorX: 17, anchorY: 33, w: 34, h: 42 };
 }
 
+function buildVillageHouse() {
+  const { canvas, ctx } = makeCanvas(92, 78);
+  softShadow(ctx, 46, 69, 38, 6, 0.28);
+  // Gabled timber cottage, drawn as pixel blocks to match the existing world art.
+  px(ctx, 13, 26, 66, 42, "#61422e");
+  px(ctx, 17, 30, 58, 35, "#c39a68");
+  px(ctx, 8, 24, 76, 8, "#563a35");
+  px(ctx, 17, 13, 58, 9, "#654244");
+  px(ctx, 25, 6, 42, 9, "#70494a");
+  px(ctx, 34, 0, 24, 8, "#795052");
+  px(ctx, 22, 36, 16, 17, "#315b5b");
+  px(ctx, 24, 38, 12, 13, "#74d6d0");
+  px(ctx, 56, 39, 13, 29, "#49332c");
+  px(ctx, 59, 42, 8, 25, "#735039");
+  px(ctx, 62, 54, 2, 2, "#edce72");
+  px(ctx, 11, 27, 70, 4, "#d0a36a");
+  return { canvas, anchorX: 46, anchorY: 68, w: 92, h: 78 };
+}
+
 export function createSpriteBank() {
   const dirs = ["down", "up", "right", "left"];
-  const player = {};
-  for (let i = 0; i < dirs.length; i++) {
-    const dir = dirs[i];
-    player[dir] = {
-      idle: [0, 1].map(p => buildPlayerBaseFrame(dir, "idle", p)),
-      walk: [0, 1, 2, 3].map(p => buildPlayerBaseFrame(dir, "walk", p)),
-      wade: [0, 1, 2, 3].map(p => buildPlayerBaseFrame(dir, "wade", p)),
-      swim: [0, 1, 2, 3].map(p => buildPlayerBaseFrame(dir, "swim", p)),
-      interact: [0, 1].map(p => buildPlayerBaseFrame(dir, "interact", p))
-    };
+  const player = { male: {}, female: {} };
+  for (const gender of ["male", "female"]) {
+    for (let i = 0; i < dirs.length; i++) {
+      const dir = dirs[i];
+      player[gender][dir] = {
+        idle: [0, 1].map(p => buildPlayerBaseFrame(dir, "idle", p, gender)),
+        walk: [0, 1, 2, 3].map(p => buildPlayerBaseFrame(dir, "walk", p, gender)),
+        wade: [0, 1, 2, 3].map(p => buildPlayerBaseFrame(dir, "wade", p, gender)),
+        swim: [0, 1, 2, 3].map(p => buildPlayerBaseFrame(dir, "swim", p, gender)),
+        interact: [0, 1].map(p => buildPlayerBaseFrame(dir, "interact", p, gender))
+      };
+    }
   }
 
   return {
@@ -601,12 +655,15 @@ export function createSpriteBank() {
     campfire: buildCampfire(),
     crystal: buildCrystalCluster(),
     herb: buildHerbSprite(),
+    "berry-bush": buildBerryBush(),
     tablet: buildTabletSprite(),
+    "village-house": buildVillageHouse(),
     "chest-closed": buildChestSprite("closed"),
     "chest-locked": buildChestSprite("locked"),
     "chest-open": buildChestSprite("open"),
     "npc-kai": [buildNpcSprite("kai", 0), buildNpcSprite("kai", 1)],
     "npc-lyra": [buildNpcSprite("lyra", 0), buildNpcSprite("lyra", 1)],
+    "npc-mira": [buildNpcSprite("mira", 0), buildNpcSprite("mira", 1)],
     "npc-tohie": [buildNpcToHie(0), buildNpcToHie(1)],
     player
   };

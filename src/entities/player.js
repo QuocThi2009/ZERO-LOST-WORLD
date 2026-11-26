@@ -7,6 +7,7 @@ export function createPlayer(x, y) {
   return {
     x,
     y,
+    gender: "female",
     halfW: 9,
     halfH: 8,
     baseSpeed: 3.1,
@@ -115,7 +116,7 @@ export function updatePlayer(player, input, grid, dt, callbacks = null) {
 }
 
 export function getPlayerSprite(player, sprites) {
-  const bank = sprites.player[player.dir];
+  const bank = sprites.player[player.gender]?.[player.dir] || sprites.player.female[player.dir];
   if (player.actionTimer > 0 && player.waterState !== "swim") {
     const phase = player.actionTimer > 9 ? 1 : 0;
     return bank.interact[phase];

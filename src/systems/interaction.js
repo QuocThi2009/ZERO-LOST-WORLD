@@ -29,7 +29,7 @@ export function findNearestInteractable(player, grid, gameState) {
   return best;
 }
 
-export function createInteractionSystem({ player, grid, gameState, ui, audio, spawnFloatingText }) {
+export function createInteractionSystem({ player, grid, gameState, ui, audio, spawnFloatingText, onEnterInterior }) {
   // Theo dõi lần đầu gặp mỗi NPC
   const metNpc = new Set();
 
@@ -211,6 +211,39 @@ export function createInteractionSystem({ player, grid, gameState, ui, audio, sp
         });
       }
     }
+
+    if (npcId === "mira") {
+      const questId = "q3_harvest";
+      const quest = gameState.state.quests[questId];
+      const def = QUEST_DEFS.find(item => item.id === questId);
+      if (quest.status === "available") {
+        ui.openDialogue({
+          speaker: "Mira", role: "Người làm vườn Azure Village",
+          text: "Làng đang chuẩn bị bữa tiệc mùa xuân. Bạn giúp mình hái bốn quả mọng tím quanh lối mòn được không?",
+          actions: [{ label: "Nhận việc", primary: true, onClick: () => {
+            gameState.startQuest(questId); ui.closeDialogue();
+            ui.showToast(`Nhiệm vụ mới: ${def.title}`); ui.refreshQuestTracker(); audio?.playQuest?.();
+          } }, { label: "Để sau", onClick: () => ui.closeDialogue() }]
+        });
+      } else if (quest.status === "active") {
+        const count = gameState.getItemCount("wild_berry");
+        ui.openDialogue({ speaker: "Mira", role: "Người làm vườn Azure Village",
+          text: `Bạn đã tìm được ${Math.min(4, count)}/4 quả mọng. Bụi quả mọc dọc lối mòn phía đông làng.`,
+          actions: [{ label: "Mình sẽ tìm tiếp", primary: true, onClick: () => ui.closeDialogue() }] });
+      } else if (quest.status === "ready") {
+        ui.openDialogue({ speaker: "Mira", role: "Người làm vườn Azure Village",
+          text: "Đủ quả cho cả làng rồi! Xin nhận vài tinh thể lam mình tìm thấy bên bờ suối.",
+          actions: [{ label: "Nhận phần thưởng", primary: true, onClick: () => {
+            const rewards = gameState.completeQuest(questId, player); ui.closeDialogue();
+            for (const itemId of rewards) ui.showToast(`Nhận thưởng: ${ITEMS[itemId].icon} ${ITEMS[itemId].name}`);
+            ui.refreshQuestTracker(); audio?.playQuest?.();
+          } }] });
+      } else {
+        ui.openDialogue({ speaker: "Mira", role: "Người làm vườn Azure Village",
+          text: "Cảm ơn bạn đã giúp làng. Hãy nghỉ chân và ngắm dòng suối nhé!",
+          actions: [{ label: "Tạm biệt", primary: true, onClick: () => ui.closeDialogue() }] });
+      }
+    }
   }
 
   function handleInteract(target) {
@@ -221,6 +254,12 @@ export function createInteractionSystem({ player, grid, gameState, ui, audio, sp
     if (info.kind === "npc") {
       audio?.playInteract?.();
       openNpcDialogue(info.npcId);
+      return true;
+    }
+
+    if (info.kind === "door") {
+      audio?.playDoor?.();
+      onEnterInterior?.(info.interiorId);
       return true;
     }
 
@@ -280,7 +319,8 @@ export function createInteractionSystem({ player, grid, gameState, ui, audio, sp
       target.solid = false;
       gameState.addItem(info.itemId, info.amount);
       const itemDef = ITEMS[info.itemId];
-      audio?.playPickup?.();
+      if (info.itemId === "wild_berry") audio?.playForage?.();
+      else audio?.playPickup?.();
       ui.showToast(`+${info.amount} ${itemDef.icon} ${itemDef.name}`);
       spawnFloatingText?.(target.x, target.y - 16, `+${info.amount} ${itemDef.name}`, itemDef.color);
       ui.refreshQuestTracker();

@@ -208,6 +208,14 @@ export function createAudioSystem() {
       tone(587.33, 659.25, 0.11, "sine", 0.14, 0);
       tone(880.0, 987.77, 0.16, "triangle", 0.11, 0.06);
     },
+    playForage() {
+      tone(659.25, 784.0, 0.1, "sine", 0.1, 0);
+      tone(987.77, 1174.66, 0.14, "triangle", 0.08, 0.045);
+    },
+    playDoor() {
+      tone(220, 165, 0.12, "triangle", 0.07, 0);
+      tone(392, 330, 0.16, "sine", 0.055, 0.045);
+    },
     playInteract() {
       tone(420, 520, 0.07, "triangle", 0.09, 0);
     },
