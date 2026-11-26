@@ -14,11 +14,13 @@ export function createMainMenu({ saveSystem, audio, mobile, onStart, onContinue,
   }
   function open() {
     root.classList.add("show");
+    document.body.classList.add("menu-open");
     root.setAttribute("aria-hidden", "false");
     refresh();
   }
   function close() {
     root.classList.remove("show");
+    document.body.classList.remove("menu-open");
     root.setAttribute("aria-hidden", "true");
   }
   function beginNew() {
@@ -65,6 +67,7 @@ export function createMainMenu({ saveSystem, audio, mobile, onStart, onContinue,
     saveSystem.writeSettings({ volume: Number(volume.value), muted: mute.checked, touch: touch.checked });
   });
   document.getElementById("btnMenu")?.addEventListener("click", () => { onPause(); open(); });
+  document.body.classList.toggle("menu-open", root.classList.contains("show"));
   chooseCharacter(selectedCharacter);
   refresh();
   return {
