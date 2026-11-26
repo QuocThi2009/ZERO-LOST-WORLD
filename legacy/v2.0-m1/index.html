@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ZERO: LOST WORLD V2.0</title>
+  <link rel="stylesheet" href="./styles/main.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <h1>ZERO: LOST WORLD</h1>
+        <span class="version">V2.0 · M1</span>
+      </div>
+      <div class="region-pill" id="regionName">LOST FOREST</div>
+    </header>
+
+    <div id="fileNotice" class="file-notice">
+      ES Modules cần chạy qua máy chủ web (Netlify, Live Server hoặc <code>npx serve</code>). Bản V1 backup vẫn mở trực tiếp được tại <a href="./legacy/index-v1.html" style="color:#49d9ed">legacy/index-v1.html</a>.
+    </div>
+
+    <section class="stage" aria-label="Zero Lost World Game Viewport">
+      <canvas id="game" width="800" height="500"></canvas>
+      <div id="regionBanner" class="region-banner" aria-live="polite">
+        <strong id="bannerTitle">LOST FOREST</strong>
+        <span id="bannerSub">Khu rừng cổ thụ phủ sương sớm</span>
+      </div>
+    </section>
+
+    <footer class="hud-bar">
+      <span id="regionSub">Khu rừng cổ thụ phủ sương sớm</span>
+      <span>Tọa độ: <b id="coords">1180, 880</b></span>
+      <span>Di chuyển: <b>WASD / Phím mũi tên</b></span>
+    </footer>
+  </main>
+
+  <script>
+    if (location.protocol === "file:") {
+      document.getElementById("fileNotice").classList.add("show");
+    }
+  </script>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

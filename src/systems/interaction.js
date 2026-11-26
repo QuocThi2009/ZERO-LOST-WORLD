@@ -1,0 +1,245 @@
+import { ITEMS, QUEST_DEFS } from "../data/worldContent.js";
+import { triggerPlayerAction } from "../entities/player.js";
+
+const NEAR_BUF = [];
+
+export function findNearestInteractable(player, grid, gameState) {
+  grid.queryRect(
+    player.x - 62,
+    player.y - 62,
+    player.x + 62,
+    player.y + 62,
+    NEAR_BUF
+  );
+
+  let best = null;
+  let bestDist = 56;
+  for (let i = 0; i < NEAR_BUF.length; i++) {
+    const prop = NEAR_BUF[i];
+    if (!prop.interact) continue;
+    if (prop.interact.kind === "resource" && gameState.state.collectedNodes.has(prop.interact.nodeId)) {
+      continue;
+    }
+    const d = Math.hypot(player.x - prop.x, player.y - prop.y);
+    if (d < bestDist) {
+      bestDist = d;
+      best = prop;
+    }
+  }
+  return best;
+}
+
+export function createInteractionSystem({ player, grid, gameState, ui, audio, spawnFloatingText }) {
+  function openNpcDialogue(npcId) {
+    if (npcId === "kai") {
+      const q = gameState.state.quests.q1_awakening;
+      const def = QUEST_DEFS[0];
+
+      if (q.status === "available") {
+        ui.openDialogue({
+          speaker: "Kai",
+          role: "Người Gác Rừng Sương",
+          text: "Chào mừng đến Lost Forest! Các mạch tinh thể quanh đây đang yếu dần. Hãy thu thập 3 Thảo Mộc Rừng và 3 Tinh Thể Lam (bạn có thể lội xuống hồ nông hoặc bơi ở hồ phía Đông Bắc) rồi quay lại gặp tôi.",
+          actions: [
+            {
+              label: "Nhận nhiệm vụ",
+              primary: true,
+              onClick: () => {
+                gameState.startQuest("q1_awakening");
+                ui.closeDialogue();
+                ui.showToast(`Nhiệm vụ mới: ${def.title}`);
+                ui.refreshQuestTracker();
+                audio?.playQuest?.();
+              }
+            },
+            { label: "Để sau", onClick: () => ui.closeDialogue() }
+          ]
+        });
+      } else if (q.status === "active") {
+        const herbs = gameState.getItemCount("herb");
+        const crys = gameState.getItemCount("azure_crystal");
+        ui.openDialogue({
+          speaker: "Kai",
+          role: "Người Gác Rừng Sương",
+          text: `Tiến độ hiện tại: ${Math.min(3, herbs)}/3 Thảo Mộc Rừng · ${Math.min(3, crys)}/3 Tinh Thể Lam. Mẹo nhỏ: mở Bản đồ [M] để xem vị trí cầu gỗ qua sông và các hồ nước.`,
+          actions: [{ label: "Tiếp tục khám phá", primary: true, onClick: () => ui.closeDialogue() }]
+        });
+      } else if (q.status === "ready") {
+        ui.openDialogue({
+          speaker: "Kai",
+          role: "Người Gác Rừng Sương",
+          text: "Tuyệt vời! Nguồn sáng đã ổn định trở lại. Hãy nhận Bùa Gió Lữ Khách (+18% tốc độ) và Chìa Khóa Cổ — chiếc chìa khóa này mở được Rương Cổ tại Sunken Ruins ở phía Nam.",
+          actions: [
+            {
+              label: "Hoàn thành & Nhận thưởng",
+              primary: true,
+              onClick: () => {
+                const rewards = gameState.completeQuest("q1_awakening", player);
+                ui.closeDialogue();
+                for (let i = 0; i < rewards.length; i++) {
+                  ui.showToast(`Nhận thưởng: ${ITEMS[rewards[i]].icon} ${ITEMS[rewards[i]].name}`);
+                }
+                ui.refreshQuestTracker();
+                audio?.playQuest?.();
+              }
+            }
+          ]
+        });
+      } else {
+        ui.openDialogue({
+          speaker: "Kai",
+          role: "Người Gác Rừng Sương",
+          text: "Khu rừng đang rất bình yên. Hãy qua cầu gỗ phía Đông tới Azure Riverbank hoặc đi xuống phía Nam gặp học giả Lyra tại Sunken Ruins nhé!",
+          actions: [{ label: "Đóng", primary: true, onClick: () => ui.closeDialogue() }]
+        });
+      }
+      return;
+    }
+
+    if (npcId === "lyra") {
+      const q = gameState.state.quests.q2_ruins;
+      const def = QUEST_DEFS[1];
+
+      if (q.status === "available") {
+        ui.openDialogue({
+          speaker: "Lyra",
+          role: "Học Giả Di Tích Cổ",
+          text: "Tôi đang giải mã nguồn gốc vùng đất này. Hãy đọc 2 Bia Đá Cổ (ở Sunken Ruins và Đồi Thông Gió) cùng 2 Mảnh Cổ Vật từ các rương cổ rồi báo lại cho tôi.",
+          actions: [
+            {
+              label: "Nhận nhiệm vụ",
+              primary: true,
+              onClick: () => {
+                gameState.startQuest("q2_ruins");
+                ui.closeDialogue();
+                ui.showToast(`Nhiệm vụ mới: ${def.title}`);
+                ui.refreshQuestTracker();
+                audio?.playQuest?.();
+              }
+            },
+            { label: "Đóng", onClick: () => ui.closeDialogue() }
+          ]
+        });
+      } else if (q.status === "active") {
+        const tabs = gameState.state.readTablets.size;
+        const shards = gameState.getItemCount("relic_shard");
+        ui.openDialogue({
+          speaker: "Lyra",
+          role: "Học Giả Di Tích Cổ",
+          text: `Tiến độ: ${Math.min(2, tabs)}/2 Bia Đá Cổ · ${Math.min(2, shards)}/2 Mảnh Cổ Vật. Một mảnh nằm trong Rương Cổ ở ngay quảng trường này (cần Chìa Khóa Cổ từ Kai) hoặc trong Đầm Ngọc ở Azure Riverbank.`,
+          actions: [{ label: "Đã hiểu", primary: true, onClick: () => ui.closeDialogue() }]
+        });
+      } else if (q.status === "ready") {
+        ui.openDialogue({
+          speaker: "Lyra",
+          role: "Học Giả Di Tích Cổ",
+          text: "Không ngờ bạn đã kết nối được ký ức của cả 4 vùng đất! Hãy nhận Huy Hiệu Lữ Hành (+28% tốc độ tổng) như dấu ấn của nhà thám hiểm thực thụ.",
+          actions: [
+            {
+              label: "Hoàn thành & Nhận thưởng",
+              primary: true,
+              onClick: () => {
+                const rewards = gameState.completeQuest("q2_ruins", player);
+                ui.closeDialogue();
+                for (let i = 0; i < rewards.length; i++) {
+                  ui.showToast(`Nhận thưởng: ${ITEMS[rewards[i]].icon} ${ITEMS[rewards[i]].name}`);
+                }
+                ui.refreshQuestTracker();
+                audio?.playQuest?.();
+              }
+            }
+          ]
+        });
+      } else {
+        ui.openDialogue({
+          speaker: "Lyra",
+          role: "Học Giả Di Tích Cổ",
+          text: "Những dòng ký tự cổ đã sáng rực trở lại. Chúc bạn tận hưởng chuyến dạo bước bình yên khắp ZERO: LOST WORLD!",
+          actions: [{ label: "Đóng", primary: true, onClick: () => ui.closeDialogue() }]
+        });
+      }
+    }
+  }
+
+  function handleInteract(target) {
+    if (!target || !target.interact) return false;
+    const info = target.interact;
+    triggerPlayerAction(player, info.kind === "resource" ? "pickup" : "interact");
+
+    if (info.kind === "npc") {
+      audio?.playInteract?.();
+      openNpcDialogue(info.npcId);
+      return true;
+    }
+
+    if (info.kind === "sign" || info.kind === "tablet") {
+      audio?.playInteract?.();
+      if (info.kind === "tablet" && !gameState.state.readTablets.has(info.tabletId)) {
+        gameState.state.readTablets.add(info.tabletId);
+        gameState.syncQuestReadiness();
+        ui.showToast("Đã giải mã 1 Bia Đá Cổ");
+        ui.refreshQuestTracker();
+      }
+      ui.openDialogue({
+        speaker: info.title,
+        role: info.kind === "tablet" ? "Bia Đá Cổ" : "Biển Chỉ Đường",
+        text: info.text,
+        actions: [{ label: "Đóng", primary: true, onClick: () => ui.closeDialogue() }]
+      });
+      return true;
+    }
+
+    if (info.kind === "chest") {
+      if (gameState.state.openedChests.has(info.chestId)) {
+        ui.showToast("Rương này đã được mở.");
+        return true;
+      }
+      if (info.locked && !gameState.hasItem(info.requiredItem, 1)) {
+        audio?.playInteract?.();
+        const keyName = ITEMS[info.requiredItem]?.name || "Chìa khóa";
+        ui.openDialogue({
+          speaker: "Rương Cổ Bị Khóa",
+          role: "Cần chìa khóa",
+          text: `Chiếc rương này được niêm phong. Bạn cần có ${keyName} (phần thưởng từ nhiệm vụ của Kai) để mở.`,
+          actions: [{ label: "Đóng", primary: true, onClick: () => ui.closeDialogue() }]
+        });
+        return true;
+      }
+
+      gameState.state.openedChests.add(info.chestId);
+      target.spriteKey = "chest-open";
+      target.interact.label = "Rương đã mở";
+      audio?.playChest?.();
+
+      for (let i = 0; i < info.rewards.length; i++) {
+        const r = info.rewards[i];
+        gameState.addItem(r.itemId, r.amount);
+        const itemDef = ITEMS[r.itemId];
+        ui.showToast(`+${r.amount} ${itemDef.icon} ${itemDef.name}`);
+        spawnFloatingText?.(target.x, target.y - 18 - i * 14, `+${r.amount} ${itemDef.name}`, itemDef.color);
+      }
+      ui.refreshQuestTracker();
+      return true;
+    }
+
+    if (info.kind === "resource") {
+      if (gameState.state.collectedNodes.has(info.nodeId)) return false;
+      gameState.state.collectedNodes.add(info.nodeId);
+      target.solid = false;
+      gameState.addItem(info.itemId, info.amount);
+      const itemDef = ITEMS[info.itemId];
+      audio?.playPickup?.();
+      ui.showToast(`+${info.amount} ${itemDef.icon} ${itemDef.name}`);
+      spawnFloatingText?.(target.x, target.y - 16, `+${info.amount} ${itemDef.name}`, itemDef.color);
+      ui.refreshQuestTracker();
+      return true;
+    }
+
+    return false;
+  }
+
+  return {
+    findNearest: () => findNearestInteractable(player, grid, gameState),
+    handleInteract
+  };
+}
