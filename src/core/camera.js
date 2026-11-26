@@ -14,6 +14,14 @@ export function createCamera(viewW, viewH, worldW, worldH) {
       this.y = clamp(targetY - this.viewH * 0.5, 0, this.worldH - this.viewH);
     },
 
+    resize(viewW, viewH) {
+      const targetX = this.x + this.viewW * 0.5;
+      const targetY = this.y + this.viewH * 0.5;
+      this.viewW = viewW;
+      this.viewH = viewH;
+      this.snapTo(targetX, targetY);
+    },
+
     follow(targetX, targetY, dt) {
       const desiredX = clamp(
         targetX - this.viewW * 0.5,

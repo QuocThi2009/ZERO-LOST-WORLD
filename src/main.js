@@ -32,8 +32,12 @@ const btnInventory = document.getElementById("btnInventory");
 const btnMap = document.getElementById("btnMap");
 const btnQuest = document.getElementById("btnQuest");
 
-const VIEW_W = canvas.width;
-const VIEW_H = canvas.height;
+let VIEW_W = canvas.width;
+let VIEW_H = canvas.height;
+const stage = canvas.parentElement;
+const mobileLandscapeQuery = window.matchMedia(
+  "(orientation: landscape) and (pointer: coarse) and (max-width: 1024px) and (max-height: 700px)"
+);
 
 const sprites = createSpriteBank();
 const chunkRenderer = new ChunkRenderer(16);
@@ -90,6 +94,34 @@ const MOTES = Array.from({ length: 24 }, (_, i) => ({
   phase: i * 0.7,
   size: i % 4 === 0 ? 3 : 2
 }));
+
+function resizeGameViewport() {
+  if (document.body.classList.contains("menu-open")) return;
+  let nextW = 800;
+  let nextH = 500;
+  if (mobileLandscapeQuery.matches) {
+    const rect = stage.getBoundingClientRect();
+    if (rect.width < 1 || rect.height < 1) return;
+    nextW = Math.round(rect.width);
+    nextH = Math.round(rect.height);
+  }
+  if (nextW === VIEW_W && nextH === VIEW_H) return;
+
+  const oldW = VIEW_W;
+  const oldH = VIEW_H;
+  VIEW_W = nextW;
+  VIEW_H = nextH;
+  canvas.width = VIEW_W;
+  canvas.height = VIEW_H;
+  ctx.imageSmoothingEnabled = false;
+  for (let i = 0; i < MOTES.length; i++) {
+    MOTES[i].x = oldW ? (MOTES[i].x / oldW) * VIEW_W : VIEW_W * 0.5;
+    MOTES[i].y = oldH ? (MOTES[i].y / oldH) * VIEW_H : VIEW_H * 0.5;
+  }
+  camera.resize(VIEW_W, VIEW_H);
+  if (interiorId) camera.snapTo(VIEW_W * 0.5, VIEW_H * 0.5);
+  else camera.snapTo(player.x, player.y);
+}
 
 const RIPPLES = Array.from({ length: 16 }, () => ({
   active: false,
@@ -441,9 +473,24 @@ function update(dt) {
 
 function draw() {
   if (interiorId) {
+    // Keep the room and its landmarks at the same aspect ratio on wide screens.
+    // Extend the matching backdrop at the sides so the exit stays visible.
+    const sceneScale = Math.min(VIEW_W / 800, VIEW_H / 500);
+    const sceneOffsetX = (VIEW_W - 800 * sceneScale) * 0.5;
+    const sceneOffsetY = (VIEW_H - 500 * sceneScale) * 0.5;
+    ctx.fillStyle = "#263d38";
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.save();
+    ctx.translate(sceneOffsetX, sceneOffsetY);
+    ctx.scale(sceneScale, sceneScale);
     drawInterior(ctx, INTERIORS[interiorId]);
+    ctx.restore();
     const sprite = getPlayerSprite(player, sprites);
-    ctx.drawImage(sprite.canvas, Math.round(player.x - sprite.anchorX), Math.round(player.y - sprite.anchorY));
+    ctx.drawImage(
+      sprite.canvas,
+      Math.round(sceneOffsetX + player.x * sceneScale - sprite.anchorX),
+      Math.round(sceneOffsetY + player.y * sceneScale - sprite.anchorY)
+    );
     return;
   }
   const camX = Math.round(camera.x);
@@ -612,6 +659,23 @@ function loop(now) {
   }
   requestAnimationFrame(loop);
 }
+
+let viewportResizeFrame = 0;
+function scheduleViewportResize() {
+  if (viewportResizeFrame) cancelAnimationFrame(viewportResizeFrame);
+  viewportResizeFrame = requestAnimationFrame(() => {
+    viewportResizeFrame = 0;
+    resizeGameViewport();
+  });
+}
+
+if ("ResizeObserver" in window) {
+  const stageObserver = new ResizeObserver(scheduleViewportResize);
+  stageObserver.observe(stage);
+}
+window.addEventListener("resize", scheduleViewportResize, { passive: true });
+window.addEventListener("orientationchange", scheduleViewportResize, { passive: true });
+window.visualViewport?.addEventListener("resize", scheduleViewportResize, { passive: true });
 
 requestAnimationFrame(loop);
 setInterval(saveProgress, 15000);

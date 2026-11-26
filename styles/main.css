@@ -1147,3 +1147,161 @@ body.menu-open .shell {
     margin-top: 6px;
   }
 }
+
+/* Landscape phone gameplay uses the complete viewport as its canvas stage. */
+@media (orientation: landscape) and (pointer: coarse) and (max-width: 1024px) and (max-height: 700px) {
+  html,
+  body {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  body:not(.menu-open) {
+    display: block;
+    padding: 0;
+    background: #0c161b;
+  }
+
+  body:not(.menu-open) .shell {
+    position: fixed;
+    inset: 0;
+    display: block;
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    margin: 0;
+  }
+
+  body:not(.menu-open) .stage {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  body:not(.menu-open) #game {
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    aspect-ratio: auto;
+  }
+
+  body:not(.menu-open) .topbar {
+    position: fixed;
+    z-index: 10;
+    top: max(3px, env(safe-area-inset-top));
+    left: max(5px, env(safe-area-inset-left));
+    right: max(5px, env(safe-area-inset-right));
+    min-height: 30px;
+    flex-wrap: nowrap;
+    gap: 4px;
+    pointer-events: none;
+  }
+
+  body:not(.menu-open) .brand,
+  body:not(.menu-open) .top-actions {
+    min-width: 0;
+    pointer-events: auto;
+  }
+
+  body:not(.menu-open) .brand { gap: 4px; }
+  body:not(.menu-open) .brand h1 {
+    font-size: 10px;
+    letter-spacing: 1px;
+  }
+  body:not(.menu-open) .version { padding: 1px 4px; font-size: 8px; }
+  body:not(.menu-open) .top-actions { flex-wrap: nowrap; gap: 3px; }
+  body:not(.menu-open) .chip-btn { padding: 4px 6px; font-size: 10px; }
+  body:not(.menu-open) .region-pill { display: none; }
+  body:not(.menu-open) .audio-ctrl { gap: 2px; padding: 1px 3px; }
+  body:not(.menu-open) .vol-slider { width: 38px; }
+
+  body:not(.menu-open) .hud-bar {
+    position: fixed;
+    z-index: 9;
+    left: 50%;
+    bottom: max(2px, env(safe-area-inset-bottom));
+    width: max-content;
+    max-width: calc(100vw - 150px);
+    transform: translateX(-50%);
+    flex-wrap: nowrap;
+    gap: 7px;
+    padding: 4px 7px;
+    border-radius: 7px;
+    background: rgba(19, 34, 39, .86);
+    font-size: 9px;
+  }
+
+  body:not(.menu-open) #regionSub,
+  body:not(.menu-open) .hud-bar .hide-sm { display: none; }
+
+  body:not(.menu-open) .mobile-controls {
+    position: fixed;
+    padding: max(7px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-right)) max(7px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    align-items: flex-end;
+  }
+
+  body:not(.menu-open) .joy-base { width: 76px; height: 76px; }
+  body:not(.menu-open) .joy-knob { width: 32px; height: 32px; }
+  body:not(.menu-open) .mob-interact-btn { width: 48px; height: 48px; font-size: 17px; }
+  body:not(.menu-open) .mob-mini-btn { width: 32px; height: 32px; font-size: 13px; }
+  body:not(.menu-open) .mob-right { gap: 5px; }
+  body:not(.menu-open) .mob-mini-row { gap: 4px; }
+
+  body:not(.menu-open) .quest-tracker {
+    top: max(38px, calc(env(safe-area-inset-top) + 34px));
+    left: max(6px, env(safe-area-inset-left));
+    max-width: min(190px, 38vw);
+    padding: 5px 7px;
+    font-size: 9px;
+  }
+
+  body:not(.menu-open) .toast-host,
+  body:not(.menu-open) .region-banner { top: 38px; }
+
+  body:not(.menu-open) .dialogue-overlay,
+  body:not(.menu-open) .panel-modal { position: fixed; }
+
+  body:not(.menu-open) .dialogue-card,
+  body:not(.menu-open) .panel-card {
+    max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)));
+    overflow-y: auto;
+  }
+
+  body.menu-open .main-menu {
+    padding: max(5px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    overflow-y: auto;
+  }
+
+  body.menu-open .menu-card {
+    width: min(820px, 100%);
+    max-height: 100%;
+    min-height: 0;
+    grid-template-columns: minmax(110px, .72fr) minmax(0, 1.28fr);
+  }
+
+  body.menu-open .menu-brand,
+  body.menu-open .menu-content { min-width: 0; }
+  body.menu-open .menu-brand { padding: 12px; }
+  body.menu-open .menu-brand p { margin: 8px 0 5px; font-size: 8px; }
+  body.menu-open .menu-brand h1 { font-size: clamp(21px, 5vh, 30px); }
+  body.menu-open .menu-edition { margin-top: 7px; font-size: 7px; }
+  body.menu-open .menu-content { padding: 10px 12px; }
+  body.menu-open .menu-content .menu-kicker { margin-bottom: 6px; font-size: 8px; }
+  body.menu-open .character-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  body.menu-open .character-card { grid-template-columns: 30px minmax(0, 1fr); column-gap: 5px; padding: 5px; }
+  body.menu-open .character-preview { width: 30px; height: 34px; font-size: 19px; }
+  body.menu-open .character-card small { font-size: 8px; }
+  body.menu-open .menu-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin-top: 7px; }
+  body.menu-open .menu-button,
+  body.menu-open .menu-button.primary { min-height: 30px; padding: 5px 7px; font-size: 9px; }
+  body.menu-open .menu-button small { font-size: 8px; }
+  body.menu-open .menu-status { min-height: 12px; margin: 4px 0 0; font-size: 9px; }
+  body.menu-open .menu-footer { display: none; }
+}
