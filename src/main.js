@@ -34,11 +34,8 @@ const btnQuest = document.getElementById("btnQuest");
 
 let VIEW_W = canvas.width;
 let VIEW_H = canvas.height;
+let canvasPixelRatio = 1;
 const stage = canvas.parentElement;
-const mobileLandscapeQuery = window.matchMedia(
-  "(orientation: landscape) and (pointer: coarse) and (max-width: 1024px) and (max-height: 700px)"
-);
-
 const sprites = createSpriteBank();
 const chunkRenderer = new ChunkRenderer(16);
 const world = buildWorld(WORLD.seed);
@@ -96,23 +93,23 @@ const MOTES = Array.from({ length: 24 }, (_, i) => ({
 }));
 
 function resizeGameViewport() {
-  if (document.body.classList.contains("menu-open")) return;
-  let nextW = 800;
-  let nextH = 500;
-  if (mobileLandscapeQuery.matches) {
-    const rect = stage.getBoundingClientRect();
-    if (rect.width < 1 || rect.height < 1) return;
-    nextW = Math.round(rect.width);
-    nextH = Math.round(rect.height);
-  }
-  if (nextW === VIEW_W && nextH === VIEW_H) return;
+  const rect = stage.getBoundingClientRect();
+  if (rect.width < 1 || rect.height < 1) return;
+  const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+  const nextW = Math.round(rect.width);
+  const nextH = Math.round(rect.height);
+  if (nextW === VIEW_W && nextH === VIEW_H && pixelRatio === canvasPixelRatio) return;
 
   const oldW = VIEW_W;
   const oldH = VIEW_H;
   VIEW_W = nextW;
   VIEW_H = nextH;
-  canvas.width = VIEW_W;
-  canvas.height = VIEW_H;
+  canvasPixelRatio = pixelRatio;
+  canvas.width = Math.round(VIEW_W * canvasPixelRatio);
+  canvas.height = Math.round(VIEW_H * canvasPixelRatio);
+  canvas.style.width = `${VIEW_W}px`;
+  canvas.style.height = `${VIEW_H}px`;
+  ctx.setTransform(canvasPixelRatio, 0, 0, canvasPixelRatio, 0, 0);
   ctx.imageSmoothingEnabled = false;
   for (let i = 0; i < MOTES.length; i++) {
     MOTES[i].x = oldW ? (MOTES[i].x / oldW) * VIEW_W : VIEW_W * 0.5;
@@ -676,6 +673,13 @@ if ("ResizeObserver" in window) {
 window.addEventListener("resize", scheduleViewportResize, { passive: true });
 window.addEventListener("orientationchange", scheduleViewportResize, { passive: true });
 window.visualViewport?.addEventListener("resize", scheduleViewportResize, { passive: true });
+document.addEventListener("fullscreenchange", scheduleViewportResize);
+document.getElementById("btnFullscreen")?.addEventListener("click", async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await (document.querySelector(".shell") || document.documentElement).requestFullscreen?.();
+  } catch { /* The browser may not allow fullscreen in this context. */ }
+});
 
 requestAnimationFrame(loop);
 setInterval(saveProgress, 15000);
