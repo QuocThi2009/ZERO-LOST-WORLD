@@ -1,5 +1,5 @@
 import { WORLD, getRegionAt } from "../world/regions.js";
-import { getWaterState, isDeepWaterBlocked } from "../world/worldBuilder.js";
+import { getDeepWaterBodyAt, getWaterState, isDeepWaterBlocked } from "../world/worldBuilder.js";
 
 const COLLIDE_BUF = [];
 
@@ -15,6 +15,7 @@ export function createPlayer(x, y) {
     dir: "down",
     moving: false,
     waterState: "dry",
+    boat: false,
     stepTimer: 0,
     idleTimer: 0,
     lastStepBeat: -1,
@@ -28,7 +29,7 @@ export function triggerPlayerAction(player, type = "interact") {
   player.actionTimer = 18; // ~0.3s at 60fps
 }
 
-export function isPositionBlocked(x, y, player, grid) {
+export function isPositionBlocked(x, y, player, grid, allowDeepWater = false) {
   if (
     x < 18 ||
     y < 18 ||
@@ -38,7 +39,7 @@ export function isPositionBlocked(x, y, player, grid) {
     return true;
   }
 
-  if (isDeepWaterBlocked(x, y, player.halfW)) {
+  if (!allowDeepWater && isDeepWaterBlocked(x, y, player.halfW)) {
     return true;
   }
 
@@ -73,29 +74,42 @@ export function updatePlayer(player, input, grid, dt, callbacks = null) {
   else if (dy < 0) player.dir = "up";
   else if (dy > 0) player.dir = "down";
 
-  player.waterState = getWaterState(player.x, player.y, player.halfW);
+  player.boat = Boolean(player.boat && getDeepWaterBodyAt(player.x, player.y, player.halfW));
+  player.waterState = player.boat ? "boat" : getWaterState(player.x, player.y, player.halfW);
 
   if (player.moving) {
-    const waterScale =
-      player.waterState === "swim"
+    const waterScale = player.boat
+      ? 0.92
+      : player.waterState === "swim"
         ? 0.66
         : player.waterState === "shallow"
         ? 0.78
         : 1;
-    const distStep = player.baseSpeed * player.speedMultiplier * waterScale * dt;
+    const runScale = !player.boat && input.isRunning?.() ? 1.45 : 1;
+    const distStep = player.baseSpeed * player.speedMultiplier * waterScale * runScale * dt;
+    const tryStep = (x, y) => {
+      if (player.boat) {
+        if (getDeepWaterBodyAt(x, y, player.halfW)) {
+          if (!isPositionBlocked(x, y, player, grid, true)) { player.x = x; player.y = y; }
+          return;
+        }
+        const shoreState = getWaterState(x, y, player.halfW);
+        if (shoreState !== "deep" && !isPositionBlocked(x, y, player, grid)) {
+          player.x = x; player.y = y; player.boat = false;
+        }
+        return;
+      }
+      if (getDeepWaterBodyAt(x, y, player.halfW)) {
+        if (!isPositionBlocked(x, y, player, grid, true)) { player.x = x; player.y = y; player.boat = true; }
+        return;
+      }
+      if (!isPositionBlocked(x, y, player, grid)) { player.x = x; player.y = y; }
+    };
+    tryStep(player.x + dx * distStep, player.y);
+    tryStep(player.x, player.y + dy * distStep);
 
-    const nextX = player.x + dx * distStep;
-    if (!isPositionBlocked(nextX, player.y, player, grid)) {
-      player.x = nextX;
-    }
-
-    const nextY = player.y + dy * distStep;
-    if (!isPositionBlocked(player.x, nextY, player, grid)) {
-      player.y = nextY;
-    }
-
-    player.waterState = getWaterState(player.x, player.y, player.halfW);
-    const animRate = player.waterState === "swim" ? 0.12 : 0.16;
+    player.waterState = player.boat ? "boat" : getWaterState(player.x, player.y, player.halfW);
+    const animRate = player.boat ? 0.1 : player.waterState === "swim" ? 0.12 : 0.16;
     player.stepTimer += animRate * dt;
     player.idleTimer = 0;
 
@@ -120,6 +134,9 @@ export function getPlayerSprite(player, sprites) {
   if (player.actionTimer > 0 && player.waterState !== "swim") {
     const phase = player.actionTimer > 9 ? 1 : 0;
     return bank.interact[phase];
+  }
+  if (player.boat) {
+    return bank.idle[0];
   }
   if (player.waterState === "swim") {
     const phase = player.moving ? Math.floor(player.stepTimer) % 4 : Math.floor(player.idleTimer * 2) % 2;

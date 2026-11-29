@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>ZERO: LOST WORLD V3.0</title>
+  <title>ZERO: LOST WORLD V4.3</title>
   <link rel="stylesheet" href="./styles/main.css">
 </head>
 <body class="menu-open">
@@ -11,21 +11,23 @@
     <header class="topbar">
       <div class="brand">
         <h1>ZERO: LOST WORLD</h1>
-        <span class="version">V3.0</span>
+        <span class="version">V4.3</span>
       </div>
 
       <div class="top-actions">
         <span class="region-pill" id="regionName">LOST FOREST</span>
-        <button id="btnMenu" class="chip-btn" type="button">☰ <span class="hide-sm">Menu</span></button>
-        <button id="btnInventory" class="chip-btn" type="button" title="Túi đồ (I)">🎒 <span class="hide-sm">Túi [I]</span></button>
-        <button id="btnMap" class="chip-btn" type="button" title="Bản đồ (M)">🗺️ <span class="hide-sm">Bản đồ [M]</span></button>
-        <button id="btnQuest" class="chip-btn" type="button" title="Nhiệm vụ (Q)">📜 <span class="hide-sm">Q</span></button>
-        <button id="btnFullscreen" class="chip-btn" type="button" aria-label="Bật hoặc tắt toàn màn hình" title="Toàn màn hình">⛶ <span class="hide-sm">Toàn màn hình</span></button>
+        <button id="btnMenu" class="chip-btn icon-only" type="button" title="Menu" aria-label="Menu">&#9776;</button>
+        <button id="btnInventory" class="chip-btn icon-only" type="button" title="Inventory (I)" aria-label="Inventory">&#127890;</button>
+        <button id="btnMap" class="chip-btn icon-only" type="button" title="Map (M)" aria-label="Map">&#128506;</button>
+        <button id="btnQuest" class="chip-btn icon-only" type="button" title="Quests (Q)" aria-label="Quests">&#128220;</button>
+        <button id="btnSettingsHud" class="chip-btn icon-only" type="button" title="Settings" aria-label="Settings">&#9881;</button>
+        <button id="btnFullscreen" class="chip-btn icon-only" type="button" title="Fullscreen" aria-label="Fullscreen">&#9974;</button>
         <div class="audio-ctrl">
-          <button id="audioToggleBtn" class="chip-btn icon-only" type="button" aria-label="Bật/tắt âm thanh">🔊</button>
+          <button id="audioToggleBtn" class="chip-btn icon-only" type="button" aria-label="Toggle audio">&#128266;</button>
           <input id="audioVol" class="vol-slider" type="range" min="0" max="1" step="0.05" value="0.45" aria-label="Âm lượng">
         </div>
-        <button id="touchToggleBtn" class="chip-btn icon-only" type="button" title="Bật/tắt điều khiển cảm ứng">📱</button>
+        <button id="touchToggleBtn" class="chip-btn icon-only" type="button" title="Toggle touch controls" aria-label="Touch controls">&#128241;</button>
+        <button id="btnRailToggle" class="chip-btn icon-only" type="button" title="Collapse toolbar" aria-label="Collapse toolbar">&#8249;</button>
       </div>
     </header>
 
@@ -78,22 +80,22 @@
             <button id="mobMapBtn" class="mob-mini-btn" type="button" aria-label="Bản đồ">🗺️</button>
             <button id="mobQuestBtn" class="mob-mini-btn" type="button" aria-label="Nhiệm vụ">📜</button>
           </div>
-          <button id="mobInteractBtn" class="mob-interact-btn" type="button" aria-label="Tương tác">E</button>
+          <div class="mob-action-row"><button id="mobRunBtn" class="mob-run-btn" type="button" aria-label="Gi&#7919; &#273;&#7875; ch&#7841;y">CH&#7840;Y</button><button id="mobInteractBtn" class="mob-interact-btn" type="button" aria-label="T&#432;&#417;ng t&#225;c">E</button></div>
         </div>
       </div>
+      <div id="mobileGuide" class="mobile-guide" aria-live="polite"></div>
     </section>
 
     <footer class="hud-bar">
-      <span id="regionSub">Khu rừng cổ thụ phủ sương sớm</span>
-      <span id="waterBadge">🌿 Trên cạn</span>
-      <span>Tọa độ: <b id="coords">1180, 880</b></span>
-      <span class="hide-sm"><b>WASD / Mũi tên</b> Di chuyển · <b>E</b> Tương tác</span>
-    </footer>
+      <span id="worldClock" class="world-clock" aria-label="In-game time">&#9728; 08:00</span>
+      <span id="secondaryHud"><span id="waterBadge">🌿 Trên cạn</span>
+      <span id="coordsHud">Tọa độ: <b id="coords">1180, 880</b></span></span>
+      </footer>
   </main>
 
   <section id="mainMenu" class="main-menu show" aria-hidden="false" aria-label="Menu chính">
     <div class="menu-card">
-      <div class="menu-brand"><span class="menu-orbit">✦</span><p>AN EXPLORER'S TALE</p><h1>ZERO:<br><em>LOST WORLD</em></h1><span class="menu-edition">VERSION 3.0 · THE AWAKENING</span></div>
+      <div class="menu-brand"><span class="menu-orbit">✦</span><p>AN EXPLORER'S TALE</p><h1>ZERO:<br><em>LOST WORLD</em></h1><span class="menu-edition">VERSION 4.2 &#183; WORLD ART REWORK</span></div>
       <div class="menu-content">
         <p class="menu-kicker">CHỌN NHÂN VẬT</p>
         <div class="character-choices">
@@ -113,9 +115,29 @@
         <label for="menuVolume">Âm lượng</label><input id="menuVolume" type="range" min="0" max="1" step="0.05" value="0.45">
         <label class="setting-check"><input id="menuMute" type="checkbox"> Tắt âm thanh</label>
         <label class="setting-check"><input id="menuTouch" type="checkbox"> Bật điều khiển cảm ứng</label>
+        <div class="settings-divider"></div>
+        <strong class="settings-group-title">Giao di&#7879;n tr&#242; ch&#417;i (HUD)</strong>
+        <label class="setting-check"><input id="menuCoordinates" type="checkbox"> Hi&#7875;n th&#7883; th&#244;ng tin ph&#7909; (tr&#7841;ng th&#225;i v&#224; t&#7885;a &#273;&#7897;)</label>
       </div>
     </div>
     <div class="menu-footer">WASD / PHÍM MŨI TÊN DI CHUYỂN <span>·</span> E TƯƠNG TÁC</div>
+  </section>
+  <div id="adminGate" class="admin-gate" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="adminTitle">
+    <section class="admin-login-card">
+      <h2 id="adminTitle">ZERO ADMIN STUDIO</h2>
+      <p id="adminGateStatus" role="status">&#272;ang ki&#7875;m tra d&#7883;ch v&#7909; x&#225;c th&#7921;c...</p>
+      <form id="adminLoginForm">
+        <label for="adminPassword">M&#7853;t kh&#7849;u qu&#7843;n tr&#7883;</label>
+        <div class="admin-password-row"><input id="adminPassword" type="password" autocomplete="current-password" disabled><button id="adminPasswordToggle" type="button" aria-label="Hi&#7879;n m&#7853;t kh&#7849;u">Hi&#7879;n</button></div>
+        <button id="adminLoginButton" class="admin-primary" type="submit" disabled>&#272;&#259;ng nh&#7853;p</button>
+      </form>
+      <button id="adminGateClose" class="admin-secondary" type="button">&#272;&#243;ng</button>
+    </section>
+  </div>
+  <section id="adminStudio" class="admin-studio" aria-hidden="true" aria-labelledby="adminStudioTitle">
+    <header class="admin-studio-header"><div><h2 id="adminStudioTitle">ZERO ADMIN STUDIO</h2><p>Phi&#234;n qu&#7843;n tr&#7883; &#273;&#227; &#273;&#432;&#7907;c m&#225;y ch&#7911; x&#225;c th&#7921;c</p></div><div><button id="adminLogout" type="button">&#272;&#259;ng xu&#7845;t</button><button id="adminStudioClose" type="button" aria-label="&#272;&#243;ng Admin Studio">&#215;</button></div></header>
+    <p id="adminStudioStatus" class="admin-status" role="status">C&#225;c l&#7879;nh s&#7869; &#273;&#432;&#7907;c m&#225;y ch&#7911; x&#225;c th&#7921;c tr&#432;&#7899;c khi &#225;p d&#7909;ng.</p>
+    <div id="adminTools" class="admin-tools"></div>
   </section>
 
   <script>

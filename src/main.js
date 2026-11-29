@@ -1,7 +1,7 @@
 import { createAudioSystem } from "./audio/audioSystem.js";
 import { createCamera } from "./core/camera.js";
 import { createInput } from "./core/input.js";
-import { createPlayer, getPlayerSprite, updatePlayer } from "./entities/player.js";
+import { createPlayer, getPlayerSprite, isPositionBlocked, triggerPlayerAction, updatePlayer } from "./entities/player.js";
 import { createSpriteBank } from "./graphics/sprites.js";
 import { createGameState } from "./systems/gameState.js";
 import { createSaveSystem } from "./systems/saveSystem.js";
@@ -9,14 +9,20 @@ import { createInteractionSystem } from "./systems/interaction.js";
 import { createMobileControls } from "./ui/mobileControls.js";
 import { createUIPanels } from "./ui/panels.js";
 import { createMainMenu } from "./ui/mainMenu.js";
-import { drawInterior, INTERIORS } from "./world/interiors.js";
+import { drawInterior, getInteriorFurniture, getInteriorTarget, INTERIORS } from "./world/interiors.js";
 import { ChunkRenderer } from "./world/chunkRenderer.js";
-import { SPAWN, WORLD, getRegionAt } from "./world/regions.js";
-import { buildWorld, getWaterState } from "./world/worldBuilder.js";
+import { SPAWN, WATER_BODIES, WORLD, REGIONS, getRegionAt } from "./world/regions.js";
+import { buildWorld, getDeepWaterBodyAt, getWaterState } from "./world/worldBuilder.js";
+import { getWaterOutline, pointInWater, traceWaterPath, waterBounds } from "./world/waterGeometry.js";
+import { ITEMS, QUEST_DEFS } from "./data/worldContent.js";
+import { WORLD_TEXT } from "./data/locale.js";
+import { createAdminStudio } from "./admin/adminStudio.js";
+import { createWildlife, updateWildlife } from "./entities/wildlife.js";
 
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 ctx.imageSmoothingEnabled = false;
+const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || false;
 
 const regionNameEl = document.getElementById("regionName");
 const regionSubEl = document.getElementById("regionSub");
@@ -31,6 +37,7 @@ const audioVolEl = document.getElementById("audioVol");
 const btnInventory = document.getElementById("btnInventory");
 const btnMap = document.getElementById("btnMap");
 const btnQuest = document.getElementById("btnQuest");
+const worldClockEl = document.getElementById("worldClock");
 
 let VIEW_W = canvas.width;
 let VIEW_H = canvas.height;
@@ -40,6 +47,7 @@ const sprites = createSpriteBank();
 const chunkRenderer = new ChunkRenderer(16);
 const world = buildWorld(WORLD.seed);
 const player = createPlayer(SPAWN.x, SPAWN.y);
+const wildlife = createWildlife();
 const camera = createCamera(VIEW_W, VIEW_H, WORLD.width, WORLD.height);
 const gameState = createGameState();
 const audio = createAudioSystem();
@@ -91,6 +99,16 @@ const MOTES = Array.from({ length: 24 }, (_, i) => ({
   phase: i * 0.7,
   size: i % 4 === 0 ? 3 : 2
 }));
+const BIRDS = Array.from({ length: 8 }, (_, i) => ({ x: (i * 587 + 340) % WORLD.width, y: (i * 421 + 260) % WORLD.height, speed: 0.22 + (i % 3) * 0.07, phase: i * 1.7 }));
+const FISH = WATER_BODIES.filter((water, i) => water.depth !== "deep" && (!water.points || i % 2 === 0)).flatMap(water =>
+  [0, 1].map(lane => {
+    const point = water.points?.[Math.min(water.points.length - 1, 1 + lane * Math.max(1, Math.floor((water.points.length - 2) * 0.6)))];
+    const x = point ? point[0] : water.x + water.w * (0.3 + lane * 0.35);
+    const y = point ? point[1] : water.y + water.h * (0.35 + lane * 0.3);
+    const radius = point?.[2] || water.w * 0.34;
+    return { water, x, y, minX: x - radius * 0.48, maxX: x + radius * 0.48, speed: lane ? -0.12 : 0.1 };
+  })
+);
 
 function resizeGameViewport() {
   const rect = stage.getBoundingClientRect();
@@ -138,6 +156,7 @@ const FLOAT_TEXTS = Array.from({ length: 10 }, () => ({
 }));
 
 function spawnRipple(x, y) {
+  if (prefersReducedMotion) return;
   for (let i = 0; i < RIPPLES.length; i++) {
     const rp = RIPPLES[i];
     if (!rp.active) {
@@ -173,10 +192,24 @@ const interaction = createInteractionSystem({
   ui,
   audio,
   spawnFloatingText,
-  onEnterInterior: enterInterior
+  onEnterInterior: enterInterior,
+  onSave: () => saveProgress()
 });
 
 let nearestTarget = null;
+
+function findOutdoorTarget() {
+  let best = interaction.findNearest();
+  let bestDistance = best ? Math.hypot(player.x - best.x, player.y - best.y) : 56;
+  for (const animal of wildlife) {
+    const distance = Math.hypot(player.x - animal.x, player.y - animal.y);
+    if (distance >= Math.min(48, bestDistance)) continue;
+    const name = WORLD_TEXT.wildlife[animal.species] || "động vật";
+    best = { x: animal.x, y: animal.y, interact: { kind: "wildlife", species: animal.species, label: `Quan sát ${name}` } };
+    bestDistance = distance;
+  }
+  return best;
+}
 
 function triggerInteract() {
   if (ui.isDialogueOpen()) {
@@ -187,7 +220,7 @@ function triggerInteract() {
     ui.closePanel();
     return;
   }
-  if (interiorId) { exitInterior(); return; }
+  if (interiorId) { interactInterior(nearestTarget); return; }
   if (nearestTarget) {
     interaction.handleInteract(nearestTarget);
   }
@@ -228,14 +261,20 @@ const renderList = [];
 
 let activeRegionId = "";
 let bannerTimer = 0;
-let worldTime = 0;
+let worldTime = 6000;
+let worldTimeScale = 1;
+let environmentEffectsEnabled = !prefersReducedMotion;
+const debugView = { enabled: false, collisions: false, objects: false, fps: false };
+let displayedFps = 60;
 let swimRippleTimer = 0;
+let boatRippleTimer = 0;
+let autosaveTimer = 0;
 
 function updateRegionHUD(region, showBanner) {
   if (region.id !== activeRegionId) {
     activeRegionId = region.id;
     regionNameEl.textContent = region.name;
-    regionSubEl.textContent = region.subtitle;
+    if (regionSubEl) regionSubEl.textContent = region.subtitle;
     if (showBanner) {
       bannerTitleEl.textContent = region.name;
       bannerSubEl.textContent = region.subtitle;
@@ -248,25 +287,43 @@ function updateRegionHUD(region, showBanner) {
     waterBadgeEl.textContent =
       player.waterState === "swim"
         ? "🏊 Đang bơi"
+        : player.waterState === "boat"
+        ? "🛶 Đang chèo thuyền"
         : player.waterState === "shallow"
         ? "💧 Lội nước"
         : "🌿 Trên cạn";
   }
 }
 
+function updateWorldClock() {
+  if (!worldClockEl) return;
+  const phase = ((worldTime % 18000) + 18000) % 18000;
+  const hour = Math.floor(phase / 750);
+  const minute = Math.floor((phase % 750) / 12.5);
+  const icon = hour < 6 || hour >= 19 ? "☾" : hour < 7 || hour >= 17 ? "☀" : "☼";
+  const label = `${icon} ${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+  if (worldClockEl.textContent !== label) worldClockEl.textContent = label;
+}
+
 updateRegionHUD(getRegionAt(player.x, player.y), false);
 
-function saveProgress() {
-  if (!isPlaying) return false;
+function saveProgress(force = false) {
+  if (!isPlaying && !force) return false;
   const ok = saveSystem.write({
-    player: { x: player.x, y: player.y, dir: player.dir, gender: player.gender, speedMultiplier: player.speedMultiplier },
+    player: { x: player.x, y: player.y, dir: player.dir, gender: player.gender, speedMultiplier: player.speedMultiplier, boat: player.boat },
     gameState: gameState.serialize(),
+    worldTime,
+    worldTimeScale,
+    environmentEffectsEnabled,
     scene: interiorId ? { id: interiorId, returnPosition: outdoorReturn } : null
   });
   menu?.refresh();
   if (!ok) menu?.showStatus("Lưu thất bại. Hãy kiểm tra dung lượng lưu của trình duyệt.");
   return ok;
 }
+
+window.addEventListener("pagehide", () => saveProgress());
+document.addEventListener("visibilitychange", () => { if (document.hidden) saveProgress(); });
 
 function syncWorldProps() {
   for (const prop of world.props) {
@@ -284,9 +341,12 @@ function syncWorldProps() {
 
 function startNewGame(gender) {
   gameState.reset();
+  worldTime = 6000;
+  worldTimeScale = 1;
+  environmentEffectsEnabled = !prefersReducedMotion;
   player.x = SPAWN.x; player.y = SPAWN.y; player.gender = gender;
   interiorId = null; outdoorReturn = null;
-  player.dir = "down"; player.speedMultiplier = 1; player.waterState = "dry";
+  player.dir = "down"; player.speedMultiplier = 1; player.waterState = "dry"; player.boat = false;
   player.moving = false; player.stepTimer = 0; player.idleTimer = 0;
   player.actionTimer = 0; player.actionType = null; player.lastStepBeat = -1;
   syncWorldProps();
@@ -301,10 +361,14 @@ function startNewGame(gender) {
 
 function continueGame(save) {
   if (!gameState.restore(save.gameState)) return false;
+  worldTime = Number.isFinite(save.worldTime) ? save.worldTime : 6000;
+  worldTimeScale = Number.isFinite(save.worldTimeScale) ? Math.max(0, Math.min(8, save.worldTimeScale)) : 1;
+  environmentEffectsEnabled = save.environmentEffectsEnabled !== false && !prefersReducedMotion;
   player.x = Math.max(18, Math.min(WORLD.width - 18, save.player.x));
   player.y = Math.max(18, Math.min(WORLD.height - 18, save.player.y));
   player.dir = ["up", "down", "left", "right"].includes(save.player.dir) ? save.player.dir : "down";
   player.gender = save.player.gender === "male" ? "male" : "female";
+  player.boat = Boolean(save.player.boat && getDeepWaterBodyAt(player.x, player.y, player.halfW));
   player.speedMultiplier = Number.isFinite(save.player.speedMultiplier) ? save.player.speedMultiplier : gameState.hasItem("explorer_emblem") ? 1.28 : gameState.hasItem("wind_charm") ? 1.18 : 1;
   player.moving = false; player.actionTimer = 0; player.actionType = null;
   interiorId = INTERIORS[save.scene?.id] ? save.scene.id : null;
@@ -315,7 +379,7 @@ function continueGame(save) {
     player.x = Math.max(55, Math.min(745, player.x));
     player.y = Math.max(80, Math.min(410, player.y));
     regionNameEl.textContent = "AZURE VILLAGE";
-    regionSubEl.textContent = INTERIORS[interiorId].name;
+    if (regionSubEl) regionSubEl.textContent = INTERIORS[interiorId].name;
     coordsEl.textContent = "Trong nhà";
     waterBadgeEl.textContent = "🏠 Trong nhà";
     player.waterState = "dry";
@@ -340,13 +404,71 @@ function enterInterior(id) {
   player.x = room.spawn.x; player.y = room.spawn.y;
   player.waterState = "dry"; player.moving = false; player.actionTimer = 0; player.actionType = null;
   regionNameEl.textContent = "AZURE VILLAGE";
-  regionSubEl.textContent = room.name;
+  if (regionSubEl) regionSubEl.textContent = room.name;
   coordsEl.textContent = "Trong nhà";
   waterBadgeEl.textContent = "🏠 Trong nhà";
   camera.snapTo(400, 250);
   nearestTarget = null;
   input.clear();
   saveProgress();
+}
+
+function interactInterior(target) {
+  if (!target?.interact) return;
+  const kind = target.interact.kind;
+  if (kind === "exit") { exitInterior(); return; }
+  triggerPlayerAction(player, "interact");
+  audio.playInteract();
+  if (kind === "bed") {
+    const phase = (worldTime % 18000) / 18000;
+    worldTime += ((0.25 - phase + 1) % 1) * 18000;
+    updateWorldClock(); saveProgress();
+    ui.showToast("Bạn đã nghỉ ngơi. Ánh ban mai dịu dàng tràn qua khung cửa sổ.");
+    return;
+  }
+  if (kind === "chest") { ui.openPanel("inventory"); return; }
+  if (kind === "caveChest") {
+    const chestId = interiorId === "ridge_hollow" ? "ridge_echo_cache" : "valley_cave_cache";
+    if (gameState.state.openedChests.has(chestId)) { ui.showToast("Chiếc rương trong hang đã trống."); return; }
+    gameState.state.openedChests.add(chestId);
+    const rewardItem = interiorId === "ridge_hollow" ? "alpine_crystal" : "relic_shard";
+    gameState.addItem(rewardItem, 2); audio.playChest();
+    ui.showToast(interiorId === "ridge_hollow" ? "Bạn tìm thấy 2 Tinh Thể Đỉnh Gió trong hõm đá." : "Bạn tìm thấy 2 Mảnh Cổ Vật trong hang vọng âm.");
+    ui.refreshQuestTracker(); saveProgress(); return;
+  }
+  if (kind === "shop") {
+    const canTrade = gameState.getItemCount("wild_berry") >= 2;
+    ui.openDialogue({ speaker: "Quầy hàng Azure", role: "Đổi vật phẩm",
+      text: canTrade ? "Hai quả mọng đổi lấy một tinh thể lam. Giao dịch này giúp bổ sung năng lượng cho chuyến đi." : "Hãy mang đến hai quả mọng để đổi lấy một tinh thể lam.",
+      actions: canTrade ? [{ label: "Đổi 2 quả mọng", primary: true, onClick: () => {
+        if (gameState.removeItem("wild_berry", 2)) { gameState.addItem("azure_crystal", 1); ui.showToast("Đã đổi quả mọng lấy tinh thể lam."); ui.refreshQuestTracker(); saveProgress(); }
+        ui.closeDialogue();
+      } }, { label: "Để sau", onClick: () => ui.closeDialogue() }] : [{ label: "Đã hiểu", primary: true, onClick: () => ui.closeDialogue() }] });
+    return;
+  }
+  const notes = {
+    table: { title: "Ghi chú bên bàn", text: "Dòng suối quanh làng ánh bạc khi nắng sớm chạm mặt nước. Mira thường để lại ghi chú về mùa quả mọng ở đây." },
+    shelf: { title: "Kệ sách trong làng", text: "Sách cũ kể về rừng sương, bờ sông xanh, tàn tích cổ, đồi thông và thung lũng thì thầm." },
+    hearth: { title: "Bếp lửa ấm áp", text: "Ấm trà nhỏ tỏa hương thảo mộc. Ngọn lửa sưởi căn phòng và khẽ hắt bóng lên những thanh xà gỗ." }
+  }[kind];
+  const abandonedNotes = {
+    table: { title: "Trang nhật ký cuối", text: "Nước đã lên đến bậc cửa. Chúng tôi gửi hai cuốn sổ lại cho người sau, rồi men theo đường đá về phía tây." },
+    shelf: { title: "Kệ sách phủ bụi", text: "Một cuốn sách ghi tên các gia đình bên dòng suối. Những trang cuối nhắc đến cây cổ thụ giữa quảng trường." },
+    hearth: { title: "Bếp tro nguội", text: "Tro đã lạnh từ lâu, nhưng chiếc ấm còn nguyên. Xóm làng dường như rời đi vội vã mà không mang theo nhiều đồ đạc." }
+  };
+  const readableNote = INTERIORS[interiorId]?.style === "abandoned" ? abandonedNotes[kind] : notes;
+  if (readableNote) ui.openDialogue({ speaker: INTERIORS[interiorId]?.name || "Ngôi nhà", role: readableNote.title, text: readableNote.text,
+    actions: [{ label: "Đóng", primary: true, onClick: () => ui.closeDialogue() }] });
+}
+
+function indoorPositionBlocked(x, y) {
+  if (x < 48 || x > 752 || y < 78 || y > 410) return true;
+  const furniture = getInteriorFurniture(INTERIORS[interiorId]?.style);
+  for (let i = 0; i < furniture.length; i++) {
+    const item = furniture[i];
+    if (Math.abs(x - item.x) < item.halfW + player.halfW && Math.abs(y - item.y) < item.halfH + player.halfH) return true;
+  }
+  return false;
 }
 
 function exitInterior() {
@@ -372,9 +494,11 @@ function updateInterior(dt) {
   else if (dy < 0) player.dir = "up";
   else if (dy > 0) player.dir = "down";
   if (player.moving) {
-    const distance = player.baseSpeed * player.speedMultiplier * dt;
-    player.x = Math.max(48, Math.min(752, player.x + dx * distance));
-    player.y = Math.max(78, Math.min(410, player.y + dy * distance));
+    const distance = player.baseSpeed * player.speedMultiplier * (input.isRunning?.() ? 1.45 : 1) * dt;
+    const nextX = Math.max(48, Math.min(752, player.x + dx * distance));
+    const nextY = Math.max(78, Math.min(410, player.y + dy * distance));
+    if (!indoorPositionBlocked(nextX, player.y)) player.x = nextX;
+    if (!indoorPositionBlocked(player.x, nextY)) player.y = nextY;
     player.stepTimer += 0.16 * dt;
     player.idleTimer = 0;
     const beat = Math.floor(player.stepTimer);
@@ -383,7 +507,8 @@ function updateInterior(dt) {
     player.stepTimer = 0; player.lastStepBeat = -1; player.idleTimer += 0.025 * dt;
   }
   player.waterState = "dry";
-  mobile.updatePrompt({ interact: { kind: "door" } });
+  nearestTarget = getInteriorTarget(player.x, player.y, 62, INTERIORS[interiorId]?.style);
+  mobile.updatePrompt(nearestTarget);
 }
 
 menu = createMainMenu({
@@ -394,13 +519,85 @@ menu = createMainMenu({
   onPause() { saveProgress(); isPlaying = false; input.clear(); }
 });
 
+document.getElementById("btnSettingsHud")?.addEventListener("click", () => menu.openSettings());
+document.getElementById("btnRailToggle")?.addEventListener("click", () => {
+  const collapsed = document.body.classList.toggle("tool-rail-collapsed");
+  document.getElementById("btnRailToggle")?.setAttribute("aria-expanded", String(!collapsed));
+});
+
+function applyAdminCommand(action, payload) {
+  const teleport = (tx, ty) => {
+    const nx = Math.max(24, Math.min(WORLD.width - 24, tx));
+    const ny = Math.max(24, Math.min(WORLD.height - 24, ty));
+    if (getWaterState(nx, ny, player.halfW) !== "dry" || isPositionBlocked(nx, ny, player, world.grid)) return false;
+    interiorId = null; outdoorReturn = null; player.x = nx; player.y = ny; player.moving = false; player.boat = false; player.waterState = "dry";
+    camera.snapTo(player.x, player.y); activeRegionId = "";
+    gameState.markExplored(player.x, player.y, getRegionAt(player.x, player.y).id);
+    updateRegionHUD(getRegionAt(player.x, player.y), true); return true;
+  };
+  let message = "Lệnh quản trị đã áp dụng.";
+  switch (action) {
+    case "player.speed_up": player.speedMultiplier = Math.min(3, player.speedMultiplier + 0.2); message = `Tốc độ di chuyển: ×${player.speedMultiplier.toFixed(2)}`; break;
+    case "player.speed_down": player.speedMultiplier = Math.max(0.5, player.speedMultiplier - 0.2); message = `Tốc độ di chuyển: ×${player.speedMultiplier.toFixed(2)}`; break;
+    case "player.teleport": if (!teleport(payload.x, payload.y)) return "Không thể dịch chuyển vào nước hoặc vật cản."; break;
+    case "player.spawn": if (!teleport(SPAWN.x, SPAWN.y)) return "Điểm ban đầu đang bị chặn."; break;
+    case "inventory.add": gameState.addItem(payload.itemId, payload.amount); break;
+    case "inventory.remove": if (!gameState.removeItem(payload.itemId, payload.amount)) return "Không đủ vật phẩm để xóa số lượng đã chọn."; break;
+    case "inventory.unlock": for (const item of Object.values(ITEMS)) if (!gameState.hasItem(item.id)) gameState.addItem(item.id, 1); break;
+    case "world.time": worldTime = payload.time; updateWorldClock(); break;
+    case "world.time_rate": worldTimeScale = payload.rate; message = `Tốc độ thời gian: ×${payload.rate}.`; break;
+    case "world.region": {
+      const locations = { "lost-forest": [SPAWN.x, SPAWN.y], "azure-riverbank": [3600, 1030], "sunken-ruins": [1280, 2940], "misty-ridge": [3550, 3300], "whispering-valley": [6050, 1240] };
+      const destination = locations[payload.regionId];
+      if (!destination || !teleport(destination[0], destination[1])) return "Không tìm được vị trí an toàn trong biome này.";
+      break;
+    }
+    case "world.unlock": {
+      const region = REGIONS.find(entry => entry.id === payload.regionId);
+      if (!region) return "Không tìm thấy biome đã chọn.";
+      gameState.markExplored(region.bounds.x + region.bounds.w / 2, region.bounds.y + region.bounds.h / 2, region.id); break;
+    }
+    case "world.effects": environmentEffectsEnabled = !environmentEffectsEnabled; message = `Hiệu ứng môi trường: ${environmentEffectsEnabled ? "bật" : "tắt"}.`; break;
+    case "quest.complete": {
+      const def = QUEST_DEFS.find(quest => quest.id === payload.questId);
+      if (!def) return "Không tìm thấy nhiệm vụ.";
+      const state = gameState.state.quests[def.id];
+      if (state.status !== "completed") for (const itemId of def.rewards) gameState.addItem(itemId, 1);
+      state.status = "completed";
+      gameState.state.activeQuestId = QUEST_DEFS.find(quest => gameState.state.quests[quest.id].status !== "completed")?.id || QUEST_DEFS[0].id;
+      break;
+    }
+    case "quest.unlock": gameState.state.quests[payload.questId].status = "active"; gameState.state.activeQuestId = payload.questId; gameState.syncQuestReadiness(); break;
+    case "quest.reset": gameState.state.quests[payload.questId].status = "available"; gameState.state.activeQuestId = payload.questId; break;
+    case "debug.enabled": debugView.enabled = !debugView.enabled; message = `Thông tin debug: ${debugView.enabled ? "bật" : "tắt"}.`; break;
+    case "debug.collision": debugView.collisions = !debugView.collisions; message = `Vùng collision: ${debugView.collisions ? "bật" : "tắt"}.`; break;
+    case "debug.objects": debugView.objects = !debugView.objects; message = `Theo dõi NPC/object: ${debugView.objects ? "bật" : "tắt"}.`; break;
+    case "debug.fps": debugView.fps = !debugView.fps; message = `Hiển thị FPS: ${debugView.fps ? "bật" : "tắt"}.`; break;
+    default: return "Lệnh này chưa được hỗ trợ.";
+  }
+  syncWorldProps(); saveProgress(true); ui.refreshQuestTracker(); return message;
+}
+
+createAdminStudio({
+  onApply: applyAdminCommand, items: ITEMS, quests: QUEST_DEFS, regions: REGIONS,
+  onPause() { const wasPlaying = isPlaying; if (wasPlaying) { saveProgress(); isPlaying = false; input.clear(); } return wasPlaying; },
+  onResume() { input.clear(); isPlaying = true; }
+});
+
 function update(dt) {
-  worldTime += dt;
+  worldTime += dt * worldTimeScale;
+  updateWorldClock();
 
   if (interiorId) {
     if (!ui.isOverlayBlocking()) updateInterior(dt);
     else player.moving = false;
-    nearestTarget = null;
+    nearestTarget = ui.isOverlayBlocking() ? null : getInteriorTarget(player.x, player.y, 62, INTERIORS[interiorId]?.style);
+    mobile.updatePrompt(nearestTarget);
+    ui.updateMapPlayer();
+    if (isPlaying && !ui.isOverlayBlocking()) {
+      autosaveTimer += dt;
+      if (autosaveTimer >= 900) { autosaveTimer = 0; saveProgress(); }
+    }
     return;
   }
 
@@ -414,6 +611,7 @@ function update(dt) {
       }
     });
     gameState.markExplored(player.x, player.y, region.id);
+    if (!prefersReducedMotion) updateWildlife(wildlife, player, world.grid, dt, { left: camera.x, top: camera.y, right: camera.x + VIEW_W, bottom: camera.y + VIEW_H });
     audio.setWaterAmbience(player.waterState);
     updateRegionHUD(region, true);
 
@@ -424,14 +622,28 @@ function update(dt) {
         spawnRipple(player.x, player.y);
       }
     }
+    if (player.boat && player.moving) {
+      boatRippleTimer += dt;
+      if (boatRippleTimer > 9) {
+        boatRippleTimer = 0;
+        const wake = { up: [0, 22], down: [0, -22], left: [22, 0], right: [-22, 0] }[player.dir];
+        spawnRipple(player.x + wake[0], player.y + wake[1]);
+      }
+    }
   } else {
     player.moving = false;
   }
 
-  nearestTarget = ui.isOverlayBlocking() ? null : interaction.findNearest();
+  nearestTarget = ui.isOverlayBlocking() ? null : findOutdoorTarget();
   mobile.updatePrompt(nearestTarget);
+  ui.updateMapPlayer();
 
   if (!interiorId) camera.follow(player.x, player.y, dt);
+
+  if (isPlaying && !ui.isOverlayBlocking()) {
+    autosaveTimer += dt;
+    if (autosaveTimer >= 900) { autosaveTimer = 0; saveProgress(); }
+  }
 
   if (bannerTimer > 0) {
     bannerTimer -= dt;
@@ -456,7 +668,7 @@ function update(dt) {
     if (ft.life <= 0) ft.active = false;
   }
 
-  for (let i = 0; i < MOTES.length; i++) {
+  for (let i = 0; environmentEffectsEnabled && i < MOTES.length; i++) {
     const m = MOTES[i];
     m.x += m.vx * dt;
     m.y += m.vy * dt;
@@ -465,6 +677,17 @@ function update(dt) {
     if (m.x >= VIEW_W) m.x -= VIEW_W;
     if (m.y < 0) m.y += VIEW_H;
     if (m.y >= VIEW_H) m.y -= VIEW_H;
+  }
+  if (environmentEffectsEnabled) {
+    for (const bird of BIRDS) {
+      bird.x += bird.speed * dt; bird.phase += 0.09 * dt;
+      if (bird.x >= WORLD.width + 20) bird.x = -20;
+    }
+    for (const fish of FISH) {
+      fish.x += fish.speed * dt;
+      if (fish.x > fish.maxX) fish.speed = -Math.abs(fish.speed);
+      if (fish.x < fish.minX) fish.speed = Math.abs(fish.speed);
+    }
   }
 }
 
@@ -488,6 +711,12 @@ function draw() {
       Math.round(sceneOffsetX + player.x * sceneScale - sprite.anchorX),
       Math.round(sceneOffsetY + player.y * sceneScale - sprite.anchorY)
     );
+    if (nearestTarget) {
+      ctx.fillStyle = "rgba(250,255,248,.94)";
+      ctx.fillRect(sceneOffsetX + 300 * sceneScale, sceneOffsetY + 468 * sceneScale, 200 * sceneScale, 22 * sceneScale);
+      ctx.fillStyle = "#315b54"; ctx.font = `${Math.max(9, 11 * sceneScale)}px system-ui, sans-serif`; ctx.textAlign = "center";
+      ctx.fillText(`[E] ${nearestTarget.interact.label}`, sceneOffsetX + 400 * sceneScale, sceneOffsetY + 484 * sceneScale);
+    }
     return;
   }
   const camX = Math.round(camera.x);
@@ -495,6 +724,21 @@ function draw() {
 
   // 1. Pre-baked terrain chunks (grass, paths, ruins, water tiers, bridges)
   chunkRenderer.draw(ctx, camX, camY, VIEW_W, VIEW_H);
+
+  if (environmentEffectsEnabled) {
+    for (let i = 0; i < WATER_BODIES.length; i++) {
+      const water = WATER_BODIES[i]; const bounds = waterBounds(water);
+      if (bounds.x + bounds.w < camX || bounds.x > camX + VIEW_W || bounds.y + bounds.h < camY || bounds.y > camY + VIEW_H) continue;
+      ctx.save(); traceWaterPath(ctx, getWaterOutline(water), camX, camY); ctx.clip();
+      ctx.fillStyle = water.depth === "deep" ? "rgba(174,238,238,.26)" : "rgba(218,255,226,.34)";
+      for (let glint = 0; glint < 5; glint++) {
+        const x = bounds.x - camX + ((worldTime * 0.24 + glint * 67 + i * 29) % Math.max(1, bounds.w));
+        const y = bounds.y - camY + ((glint * 41 + worldTime * 0.08) % Math.max(1, bounds.h));
+        ctx.fillRect(Math.round(x), Math.round(y), 14 + (glint % 2) * 8, 2);
+      }
+      ctx.restore();
+    }
+  }
 
   // 2. Dynamic water ripples beneath characters/props
   for (let i = 0; i < RIPPLES.length; i++) {
@@ -544,6 +788,11 @@ function draw() {
     }
     renderList.push(prop);
   }
+  for (const animal of wildlife) {
+    if (animal.x >= camX - 36 && animal.x <= camX + VIEW_W + 36 && animal.y >= camY - 36 && animal.y <= camY + VIEW_H + 36) {
+      renderList.push({ isWildlife: true, animal, sortY: animal.y + 10 });
+    }
+  }
   renderList.push({
     isPlayer: true,
     sortY: player.y + 12
@@ -556,12 +805,20 @@ function draw() {
   for (let i = 0; i < renderList.length; i++) {
     const item = renderList[i];
     if (item.isPlayer) {
+      if (player.boat) {
+        const boat = sprites.player[player.gender]?.[player.dir]?.boat?.[Math.floor(player.stepTimer) % 2];
+        if (boat) ctx.drawImage(boat.canvas, Math.round(player.x - boat.anchorX - camX), Math.round(player.y - boat.anchorY - camY));
+      }
       const sprite = getPlayerSprite(player, sprites);
       ctx.drawImage(
         sprite.canvas,
         Math.round(player.x - sprite.anchorX - camX),
         Math.round(player.y - sprite.anchorY - camY)
       );
+    } else if (item.isWildlife) {
+      const animal = item.animal;
+      const sprite = sprites.wildlife[animal.species][animal.frame];
+      ctx.drawImage(sprite.canvas, Math.round(animal.x - sprite.anchorX - camX), Math.round(animal.y - sprite.anchorY - camY + Math.sin(animal.phase * 0.3) * (animal.species === "butterfly" ? 2 : 0)));
     } else {
       const entry = sprites[item.spriteKey];
       const sprite = Array.isArray(entry) ? entry[npcFrame] : entry;
@@ -587,6 +844,53 @@ function draw() {
         ctx.fillText(label, bx, by);
       }
     }
+  }
+
+  const phase = ((worldTime % 18000) + 18000) % 18000 / 18000;
+  const daylight = Math.max(0, Math.sin((phase - 0.25) * Math.PI * 2));
+  const night = 1 - daylight;
+  if (night > 0.35) {
+    for (let i = 0; i < visibleProps.length; i++) {
+      const house = visibleProps[i];
+      if (!house.spriteKey.startsWith("village-")) continue;
+      const x = Math.round(house.x - camX); const y = Math.round(house.y - camY);
+      ctx.globalAlpha = night * 0.55; ctx.fillStyle = "#f4ce75";
+      if (house.spriteKey === "village-house") { ctx.fillRect(x - 23, y - 33, 7, 6); ctx.fillRect(x + 9, y - 33, 7, 6); }
+      else { ctx.fillRect(x - 25, y - 34, 8, 6); ctx.fillRect(x + 24, y - 34, 8, 6); }
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  if (environmentEffectsEnabled) {
+    for (const bird of BIRDS) {
+      const x = Math.round(bird.x - camX); const y = Math.round(bird.y - camY + Math.sin(bird.phase) * 2);
+      if (x < -8 || y < -8 || x > VIEW_W + 8 || y > VIEW_H + 8) continue;
+      const wing = Math.round(Math.sin(bird.phase * 1.7) * 2);
+      ctx.fillStyle = "#f3f6df"; ctx.fillRect(x, y, 5, 2); ctx.fillRect(x - 2, y - Math.abs(wing), 3, 1); ctx.fillRect(x + 4, y - Math.abs(wing), 3, 1);
+    }
+    for (const fish of FISH) {
+      const x = Math.round(fish.x - camX); const y = Math.round(fish.y - camY);
+      if (x < -8 || y < -5 || x > VIEW_W + 8 || y > VIEW_H + 5 || !pointInWater(fish.water, fish.x, fish.y)) continue;
+      ctx.fillStyle = "rgba(229,250,211,.78)"; ctx.fillRect(x, y, 7, 3); ctx.fillRect(fish.speed > 0 ? x - 2 : x + 7, y + 1, 2, 2);
+      ctx.fillStyle = "rgba(255,255,255,.65)"; ctx.fillRect(x + 4, y, 1, 1);
+    }
+  }
+
+  if (debugView.collisions) {
+    ctx.strokeStyle = "rgba(238,70,74,.72)"; ctx.lineWidth = 1;
+    for (let i = 0; i < visibleProps.length; i++) {
+      const prop = visibleProps[i]; if (!prop.solid) continue;
+      ctx.strokeRect(Math.round(prop.x - prop.halfW - camX), Math.round(prop.y - prop.halfH - camY), prop.halfW * 2, prop.halfH * 2);
+    }
+  }
+  if (debugView.enabled || debugView.objects || debugView.fps) {
+    const lines = [];
+    if (debugView.enabled) lines.push(`X ${Math.round(player.x)} · Y ${Math.round(player.y)} · ${getRegionAt(player.x, player.y).id}`);
+    if (debugView.objects) lines.push(`Gần nhất: ${nearestTarget?.interact?.label || "không có mục tiêu"}`);
+    if (debugView.fps) lines.push(`${Math.round(displayedFps)} FPS`);
+    ctx.fillStyle = "rgba(24,53,56,.86)"; ctx.fillRect(8, 56, 270, lines.length * 16 + 8);
+    ctx.fillStyle = "#eaffed"; ctx.font = "11px ui-monospace,monospace"; ctx.textAlign = "left";
+    for (let i = 0; i < lines.length; i++) ctx.fillText(lines[i], 16, 72 + i * 16);
   }
 
   // 4. Contextual [E] interaction prompt above nearest target
@@ -626,6 +930,13 @@ function draw() {
   ctx.fillStyle = region.palette.ambient;
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 
+  const dawnDistance = Math.min(Math.abs(phase - 0.25), Math.abs(phase - 0.75));
+  const dawn = Math.max(0, 1 - dawnDistance * 10);
+  ctx.fillStyle = `rgba(26, 43, 91, ${(night * 0.17).toFixed(3)})`;
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  ctx.fillStyle = `rgba(255, 184, 107, ${(dawn * 0.035).toFixed(3)})`;
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
   ctx.fillStyle = region.palette.accent;
   for (let i = 0; i < MOTES.length; i++) {
     const m = MOTES[i];
@@ -649,6 +960,7 @@ function loop(now) {
     if (!lastTime) lastTime = now;
     const dt = Math.min((now - lastTime) / 16.6667, 2);
     lastTime = now;
+    displayedFps += ((dt > 0 ? 60 / dt : 60) - displayedFps) * 0.12;
     if (isPlaying) {
       update(dt);
       draw();

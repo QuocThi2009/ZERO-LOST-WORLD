@@ -1,5 +1,6 @@
 import { ITEMS, QUEST_DEFS } from "../data/worldContent.js";
 import { BRIDGES, PATHS, REGIONS, WATER_BODIES, WORLD } from "../world/regions.js";
+import { getWaterOutline, traceWaterPath } from "../world/waterGeometry.js";
 
 export function createUIPanels({ gameState, player, world }) {
   const questTrackerEl = document.getElementById("questTracker");
@@ -18,9 +19,14 @@ export function createUIPanels({ gameState, player, world }) {
   let activePanel = null; // null | "inventory" | "map" | "quest"
   let dialogueOpen = false;
   let activePrimaryAction = null;
+  let mapMarker = null;
+  let mapLayer = null;
+  let mapZoom = 1;
+  let mapPanX = 0;
+  let mapPanY = 0;
 
   function isOverlayBlocking() {
-    return dialogueOpen || activePanel !== null;
+    return dialogueOpen || (activePanel !== null && activePanel !== "map");
   }
 
   function showToast(message) {
@@ -160,7 +166,8 @@ export function createUIPanels({ gameState, player, world }) {
     mapCanvas.height = 360;
     mapCanvas.className = "map-canvas";
     const mctx = mapCanvas.getContext("2d");
-    const scale = 0.1; // 4800 -> 480, 3600 -> 360
+    const scale = 480 / WORLD.width;
+    mapCanvas.height = Math.round(WORLD.height * scale);
 
     // Regions base
     for (let i = 0; i < REGIONS.length; i++) {
@@ -183,8 +190,17 @@ export function createUIPanels({ gameState, player, world }) {
     // Water bodies (differentiate shallow/swim vs deep)
     for (let i = 0; i < WATER_BODIES.length; i++) {
       const w = WATER_BODIES[i];
-      mctx.fillStyle = w.depth === "deep" ? "#13415c" : "#3fa6ba";
-      mctx.fillRect(w.x * scale, w.y * scale, w.w * scale, w.h * scale);
+      const outline = getWaterOutline(w);
+      mctx.save();
+      mctx.scale(scale, scale);
+      traceWaterPath(mctx, outline);
+      mctx.fillStyle = w.depth === "deep" ? "#164d68" : w.depth === "shallow" ? "#59aeb1" : "#347f96";
+      mctx.fill();
+      mctx.strokeStyle = w.depth === "deep" ? "#657e70" : "#819777";
+      mctx.lineWidth = 14;
+      mctx.lineJoin = "round";
+      mctx.stroke();
+      mctx.restore();
     }
 
     // Bridges
@@ -237,14 +253,53 @@ export function createUIPanels({ gameState, player, world }) {
       }
     }
 
-    // Player live marker
-    mctx.fillStyle = "#49d9ed";
-    mctx.beginPath();
-    mctx.arc(player.x * scale, player.y * scale, 5.5, 0, Math.PI * 2);
-    mctx.fill();
-    mctx.strokeStyle = "#ffffff";
-    mctx.lineWidth = 1.5;
-    mctx.stroke();
+    const viewport = document.createElement("div");
+    viewport.className = "map-viewport";
+    viewport.style.aspectRatio = `${WORLD.width} / ${WORLD.height}`;
+    mapLayer = document.createElement("div");
+    mapLayer.className = "map-layer";
+    mapLayer.appendChild(mapCanvas);
+    mapMarker = document.createElement("span");
+    mapMarker.className = "map-player-marker";
+    mapMarker.setAttribute("aria-label", "Player position");
+    mapLayer.appendChild(mapMarker);
+    viewport.appendChild(mapLayer);
+
+    const controls = document.createElement("div");
+    controls.className = "map-controls";
+    const zoomOut = document.createElement("button");
+    const zoomIn = document.createElement("button");
+    const recenter = document.createElement("button");
+    zoomOut.type = zoomIn.type = recenter.type = "button";
+    zoomOut.textContent = "−"; zoomIn.textContent = "+"; recenter.textContent = "Center";
+    zoomOut.title = "Zoom out"; zoomIn.title = "Zoom in"; recenter.title = "Center on player";
+    const applyMapTransform = () => { mapLayer.style.transform = `translate(${mapPanX}px, ${mapPanY}px) scale(${mapZoom})`; };
+    zoomOut.addEventListener("click", () => { mapZoom = Math.max(1, mapZoom - 0.25); applyMapTransform(); });
+    zoomIn.addEventListener("click", () => { mapZoom = Math.min(4, mapZoom + 0.25); applyMapTransform(); });
+    recenter.addEventListener("click", () => {
+      mapZoom = 2;
+      const rect = viewport.getBoundingClientRect();
+      const px = (player.x / WORLD.width) * rect.width;
+      const py = (player.y / WORLD.height) * rect.height;
+      mapPanX = rect.width * 0.5 - (px - rect.width * 0.5) * mapZoom - rect.width * 0.5;
+      mapPanY = rect.height * 0.5 - (py - rect.height * 0.5) * mapZoom - rect.height * 0.5;
+      applyMapTransform();
+    });
+    controls.append(zoomOut, zoomIn, recenter);
+    let drag = null;
+    viewport.addEventListener("pointerdown", event => {
+      if (event.target.closest(".map-controls")) return;
+      drag = { x: event.clientX, y: event.clientY, panX: mapPanX, panY: mapPanY };
+      viewport.setPointerCapture(event.pointerId);
+    });
+    viewport.addEventListener("pointermove", event => {
+      if (!drag) return;
+      mapPanX = drag.panX + event.clientX - drag.x;
+      mapPanY = drag.panY + event.clientY - drag.y;
+      applyMapTransform();
+    });
+    viewport.addEventListener("pointerup", () => { drag = null; });
+    viewport.addEventListener("pointercancel", () => { drag = null; });
 
     const legend = document.createElement("div");
     legend.className = "map-legend";
@@ -256,7 +311,7 @@ export function createUIPanels({ gameState, player, world }) {
       <span><i style="background:#13415c"></i> Nước sâu (Cần cầu)</span>
     `;
 
-    container.appendChild(mapCanvas);
+    container.append(viewport, controls);
     container.appendChild(legend);
     modalBodyEl.innerHTML = "";
     modalBodyEl.appendChild(container);
@@ -269,6 +324,7 @@ export function createUIPanels({ gameState, player, world }) {
       return;
     }
     activePanel = name;
+    modalEl.classList.toggle("map-overlay", name === "map");
     if (name === "inventory") renderInventory();
     else if (name === "map") renderMap();
     else if (name === "quest") renderQuests();
@@ -278,6 +334,7 @@ export function createUIPanels({ gameState, player, world }) {
   function closePanel() {
     activePanel = null;
     modalEl.classList.remove("show");
+    modalEl.classList.remove("map-overlay");
   }
 
   function refreshQuestTracker() {
@@ -332,6 +389,11 @@ export function createUIPanels({ gameState, player, world }) {
     triggerDialoguePrimary,
     openPanel,
     closePanel,
-    refreshQuestTracker
+    refreshQuestTracker,
+    updateMapPlayer() {
+      if (!mapMarker) return;
+      mapMarker.style.left = `${(player.x / WORLD.width) * 100}%`;
+      mapMarker.style.top = `${(player.y / WORLD.height) * 100}%`;
+    }
   };
 }

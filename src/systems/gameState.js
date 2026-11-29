@@ -4,6 +4,7 @@ import { WORLD } from "../world/regions.js";
 const EXPLORE_CELL = 120;
 const EXPLORE_COLS = Math.ceil(WORLD.width / EXPLORE_CELL);
 const EXPLORE_ROWS = Math.ceil(WORLD.height / EXPLORE_CELL);
+const WILDLIFE_SPECIES = new Set(["rabbit", "deer", "squirrel", "duck", "butterfly", "turtle", "frog", "songbird"]);
 
 export function createGameState() {
   const state = {
@@ -13,6 +14,7 @@ export function createGameState() {
     openedChests: new Set(),
     collectedNodes: new Set(),
     readTablets: new Set(),
+    observedWildlife: new Set(),
     discoveredRegions: new Set(["lost-forest"]),
     exploredGrid: new Uint8Array(EXPLORE_COLS * EXPLORE_ROWS),
     exploreCellSize: EXPLORE_CELL,
@@ -30,8 +32,24 @@ export function createGameState() {
     syncQuestReadiness();
   }
 
+  function removeItem(itemId, amount = 1) {
+    if (!ITEMS[itemId] || !Number.isInteger(amount) || amount <= 0 || getItemCount(itemId) < amount) return false;
+    const remaining = getItemCount(itemId) - amount;
+    if (remaining > 0) state.inventory[itemId] = remaining;
+    else delete state.inventory[itemId];
+    syncQuestReadiness();
+    return true;
+  }
+
   function hasItem(itemId, amount = 1) {
     return getItemCount(itemId) >= amount;
+  }
+
+  function observeWildlife(species) {
+    if (!WILDLIFE_SPECIES.has(species) || state.observedWildlife.has(species)) return false;
+    state.observedWildlife.add(species);
+    syncQuestReadiness();
+    return true;
   }
 
   function getRequirementProgress(req) {
@@ -41,6 +59,15 @@ export function createGameState() {
     if (req.type === "tablet") {
       return Math.min(req.target, state.readTablets.size);
     }
+    if (req.type === "tablets") {
+      const count = req.tabletIds?.reduce((total, id) => total + Number(state.readTablets.has(id)), 0) || 0;
+      return Math.min(req.target, count);
+    }
+    if (req.type === "regions") {
+      const count = req.regionIds?.reduce((total, id) => total + Number(state.discoveredRegions.has(id)), 0) || 0;
+      return Math.min(req.target, count);
+    }
+    if (req.type === "wildlife") return Math.min(req.target, state.observedWildlife.size);
     return 0;
   }
 
@@ -58,6 +85,8 @@ export function createGameState() {
       const q = state.quests[def.id];
       if (q.status === "active" && isQuestCompleteReady(def.id)) {
         q.status = "ready";
+      } else if (q.status === "ready" && !isQuestCompleteReady(def.id)) {
+        q.status = "active";
       }
     }
   }
@@ -95,6 +124,7 @@ export function createGameState() {
   }
 
   function markExplored(x, y, regionId) {
+    const discoveredNewRegion = !state.discoveredRegions.has(regionId);
     state.discoveredRegions.add(regionId);
     const cx = Math.floor(x / EXPLORE_CELL);
     const cy = Math.floor(y / EXPLORE_CELL);
@@ -107,6 +137,7 @@ export function createGameState() {
         }
       }
     }
+    if (discoveredNewRegion) syncQuestReadiness();
   }
 
   function getActiveQuestDef() {
@@ -121,6 +152,7 @@ export function createGameState() {
       openedChests: [...state.openedChests],
       collectedNodes: [...state.collectedNodes],
       readTablets: [...state.readTablets],
+      observedWildlife: [...state.observedWildlife],
       discoveredRegions: [...state.discoveredRegions],
       exploredGrid: Array.from(state.exploredGrid)
     };
@@ -145,6 +177,7 @@ export function createGameState() {
     restoreSet(state.openedChests, snapshot.openedChests);
     restoreSet(state.collectedNodes, snapshot.collectedNodes);
     restoreSet(state.readTablets, snapshot.readTablets);
+    restoreSet(state.observedWildlife, snapshot.observedWildlife?.filter(species => WILDLIFE_SPECIES.has(species)));
     restoreSet(state.discoveredRegions, snapshot.discoveredRegions);
     state.discoveredRegions.add("lost-forest");
     state.exploredGrid.fill(0);
@@ -161,7 +194,7 @@ export function createGameState() {
     for (const key of Object.keys(state.inventory)) delete state.inventory[key];
     for (const def of QUEST_DEFS) state.quests[def.id] = { status: "available" };
     state.activeQuestId = QUEST_DEFS[0].id;
-    state.openedChests.clear(); state.collectedNodes.clear(); state.readTablets.clear();
+    state.openedChests.clear(); state.collectedNodes.clear(); state.readTablets.clear(); state.observedWildlife.clear();
     state.discoveredRegions.clear(); state.discoveredRegions.add("lost-forest");
     state.exploredGrid.fill(0);
   }
@@ -170,7 +203,9 @@ export function createGameState() {
     state,
     getItemCount,
     addItem,
+    removeItem,
     hasItem,
+    observeWildlife,
     getRequirementProgress,
     isQuestCompleteReady,
     syncQuestReadiness,

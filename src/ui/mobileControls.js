@@ -7,6 +7,8 @@ export function createMobileControls({ input, onInteract, onTogglePanel }) {
   const joyBaseEl = document.getElementById("joyBase");
   const joyKnobEl = document.getElementById("joyKnob");
   const interactBtn = document.getElementById("mobInteractBtn");
+  const runBtn = document.getElementById("mobRunBtn");
+  const guideEl = document.getElementById("mobileGuide");
   const invBtn = document.getElementById("mobInvBtn");
   const mapBtn = document.getElementById("mobMapBtn");
   const questBtn = document.getElementById("mobQuestBtn");
@@ -26,7 +28,7 @@ export function createMobileControls({ input, onInteract, onTogglePanel }) {
     enabled = Boolean(flag);
     rootEl.classList.toggle("active", enabled);
     toggleBtn?.classList.toggle("active", enabled);
-    if (!enabled) resetJoystick();
+    if (!enabled) { resetJoystick(); setRunning(false); }
   }
 
   function resetJoystick() {
@@ -96,6 +98,16 @@ export function createMobileControls({ input, onInteract, onTogglePanel }) {
     onTogglePanel?.("quest");
   });
 
+  function setRunning(value) {
+    input.setVirtualRun?.(value);
+    runBtn?.classList.toggle("pressed", value);
+    runBtn?.setAttribute("aria-pressed", String(value));
+  }
+  runBtn?.addEventListener("pointerdown", e => { e.preventDefault(); runBtn.setPointerCapture?.(e.pointerId); setRunning(true); });
+  runBtn?.addEventListener("pointerup", () => setRunning(false));
+  runBtn?.addEventListener("pointercancel", () => setRunning(false));
+  runBtn?.addEventListener("lostpointercapture", () => setRunning(false));
+
   toggleBtn?.addEventListener("click", () => {
     setEnabled(!enabled);
   });
@@ -115,6 +127,11 @@ export function createMobileControls({ input, onInteract, onTogglePanel }) {
     setEnabled,
     isEnabled: () => enabled,
     updatePrompt(target) {
+      if (guideEl && enabled) {
+        const text = target ? `Chạm nút tương tác để ${target.interact?.label || "tương tác"}` : "Joystick để di chuyển · giữ CHẠY để tăng tốc";
+        if (guideEl.textContent !== text) guideEl.textContent = text;
+        guideEl.classList.toggle("has-target", Boolean(target));
+      }
       if (!interactBtn) return;
       interactBtn.classList.toggle("ready", Boolean(target));
       if (!target) {
@@ -123,7 +140,7 @@ export function createMobileControls({ input, onInteract, onTogglePanel }) {
       }
       const kind = target.interact?.kind;
       interactBtn.textContent =
-        kind === "npc" ? "💬" : kind === "chest" ? "📦" : kind === "resource" ? "✨" : "📖";
+        kind === "wildlife" ? "🔍" : kind === "npc" ? "💬" : kind === "chest" ? "📦" : kind === "resource" ? "✨" : "📖";
     }
   };
 }

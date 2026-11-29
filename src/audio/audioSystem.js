@@ -191,12 +191,14 @@ export function createAudioSystem() {
     },
     setWaterAmbience(waterState) {
       if (!waterGain || !ctx) return;
-      const target = waterState === "swim" ? 0.075 : waterState === "shallow" ? 0.045 : 0.01;
+      const target = waterState === "swim" ? 0.075 : waterState === "boat" ? 0.065 : waterState === "shallow" ? 0.045 : 0.01;
       waterGain.gain.setTargetAtTime(target, ctx.currentTime, 0.25);
     },
     playStep(waterState) {
       if (!unlocked || muted) return;
-      if (waterState === "swim") {
+      if (waterState === "boat") {
+        noiseBurst(580, 1.25, 0.12, 0.07);
+      } else if (waterState === "swim") {
         noiseBurst(420, 1.1, 0.13, 0.08);
       } else if (waterState === "shallow") {
         noiseBurst(860, 1.4, 0.08, 0.09);

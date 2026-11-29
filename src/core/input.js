@@ -10,6 +10,7 @@ export function createInput(target = window, handlers = {}) {
   const keys = Object.create(null);
   let virtualX = 0;
   let virtualY = 0;
+  let virtualRun = false;
 
   function onKeyDown(e) {
     const key = e.key.toLowerCase();
@@ -32,6 +33,7 @@ export function createInput(target = window, handlers = {}) {
     }
     virtualX = 0;
     virtualY = 0;
+    virtualRun = false;
   }
 
   target.addEventListener("keydown", onKeyDown);
@@ -46,6 +48,8 @@ export function createInput(target = window, handlers = {}) {
       virtualX = vx;
       virtualY = vy;
     },
+    setVirtualRun(value) { virtualRun = Boolean(value); },
+    isRunning() { return virtualRun || Boolean(keys.shift); },
     getMoveVector() {
       let dx = 0;
       let dy = 0;

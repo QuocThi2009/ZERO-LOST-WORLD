@@ -7,6 +7,7 @@ import {
   getRegionAt
 } from "./regions.js";
 import { pointToSegmentDist } from "../core/math.js";
+import { getWaterOutline, traceWaterPath, waterBounds } from "./waterGeometry.js";
 
 function hash2d(x, y) {
   let n = Math.imul(x, 374761393) + Math.imul(y, 668265263);
@@ -136,62 +137,36 @@ export class ChunkRenderer {
     // 5. Water bodies visually differentiated by depth (shallow / swim / deep)
     for (let i = 0; i < WATER_BODIES.length; i++) {
       const w = WATER_BODIES[i];
-      if (
-        w.x + w.w < worldX ||
-        w.x > worldX + this.size ||
-        w.y + w.h < worldY ||
-        w.y > worldY + this.size
-      ) {
+      const bounds = waterBounds(w);
+      if (bounds.x + bounds.w < worldX || bounds.x > worldX + this.size || bounds.y + bounds.h < worldY || bounds.y > worldY + this.size) {
         continue;
       }
-      const rx = w.x - worldX;
-      const ry = w.y - worldY;
-
-      if (w.depth === "shallow") {
-        // Gentle sandy-moss bank & clear turquoise wading water
-        ctx.fillStyle = "#5f8c76";
-        ctx.fillRect(rx - 4, ry - 4, w.w + 8, w.h + 8);
-        ctx.fillStyle = "#3f9cb0";
-        ctx.fillRect(rx, ry, w.w, w.h);
-        ctx.fillStyle = "#4db4c4";
-        ctx.fillRect(rx + 8, ry + 8, Math.max(0, w.w - 16), Math.max(0, w.h - 16));
-        // Subtle submerged pebbles
-        ctx.fillStyle = "#348496";
-        for (let py = 18; py < w.h - 18; py += 38) {
-          for (let px = 20; px < w.w - 20; px += 46) {
-            if (hash2d(Math.floor((w.x + px) / 16), Math.floor((w.y + py) / 16)) > 0.55) {
-              ctx.fillRect(rx + px, ry + py, 6, 4);
-            }
-          }
-        }
-        ctx.fillStyle = "#8ae7f2";
-        ctx.fillRect(rx + 16, ry + 14, Math.max(0, w.w - 40), 3);
-      } else if (w.depth === "swim") {
-        // Shallow wading rim + swimmable lagoon teal interior
-        ctx.fillStyle = "#347066";
-        ctx.fillRect(rx - 4, ry - 4, w.w + 8, w.h + 8);
-        ctx.fillStyle = "#3a9cb2";
-        ctx.fillRect(rx, ry, w.w, w.h);
-        ctx.fillStyle = "#257891";
-        ctx.fillRect(rx + 22, ry + 22, Math.max(0, w.w - 44), Math.max(0, w.h - 44));
-        ctx.fillStyle = "#6adced";
-        ctx.fillRect(rx + 28, ry + 28, Math.max(0, w.w - 64), 4);
-        if (w.h > 110) {
-          ctx.fillRect(rx + 46, ry + 72, Math.max(0, w.w - 110), 4);
-        }
-      } else {
-        // Deep impassable water: dark stone rim & deep navy current
-        ctx.fillStyle = "#1d3840";
-        ctx.fillRect(rx - 5, ry - 5, w.w + 10, w.h + 10);
-        ctx.fillStyle = "#1c5875";
-        ctx.fillRect(rx, ry, w.w, w.h);
-        ctx.fillStyle = "#113d57";
-        ctx.fillRect(rx + 10, ry + 10, Math.max(0, w.w - 20), Math.max(0, w.h - 20));
-        ctx.fillStyle = "#3a93b0";
-        for (let cy2 = 24; cy2 < w.h - 24; cy2 += 56) {
-          ctx.fillRect(rx + 22, ry + cy2, Math.max(0, w.w - 48), 3);
-        }
+      const outline = getWaterOutline(w);
+      ctx.save();
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      traceWaterPath(ctx, outline, worldX, worldY);
+      ctx.strokeStyle = w.depth === "deep" ? "#657e70" : w.depth === "shallow" ? "#a3a17a" : "#729071";
+      ctx.lineWidth = 22;
+      ctx.stroke();
+      ctx.fillStyle = w.depth === "deep" ? "#164d68" : w.depth === "shallow" ? "#59aeb1" : "#347f96";
+      ctx.fill();
+      traceWaterPath(ctx, outline, worldX, worldY);
+      ctx.clip();
+      ctx.fillStyle = w.depth === "deep" ? "rgba(41,130,157,.52)" : "rgba(105,213,205,.2)";
+      for (let glint = 0; glint < 10; glint++) {
+        const gx = (glint * 73 + Math.floor(bounds.x / 19)) % this.size;
+        const gy = (glint * 109 + Math.floor(bounds.y / 13)) % this.size;
+        const width = 16 + (glint % 4) * 8;
+        ctx.fillRect(gx, gy, width, glint % 3 === 0 ? 3 : 2);
       }
+      ctx.fillStyle = "rgba(220,250,211,.34)";
+      for (let sparkle = 0; sparkle < 5; sparkle++) {
+        const gx = (sparkle * 97 + Math.floor(bounds.y / 23)) % this.size;
+        const gy = (sparkle * 61 + Math.floor(bounds.x / 17)) % this.size;
+        ctx.fillRect(gx, gy, 10, 2);
+      }
+      ctx.restore();
     }
 
     // 6. Bridges drawn OVER water so river crossings look solid & clear
